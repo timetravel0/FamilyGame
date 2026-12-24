@@ -65,8 +65,8 @@ STAIRS = {
 }
 # Ritagli per i cieli lontani: area del livello 1, x di partenza, specchiato
 SKIES = {
-    '1-1': ('1-1', 700, False), '1-2': ('1-2', 606, False), '1-3': ('1-3', 420, False),
-    '2-1': ('1-3', 560, True), '2-2': ('1-1', 690, True), '2-3': ('1-2', 610, True), '2-4': ('1-3', 335, False),
+    '1-1': ('1-1', 700, False), '1-2': ('1-3', 326, True), '1-3': ('1-3', 420, False),
+    '2-1': ('1-3', 560, True), '2-2': ('1-1', 690, True), '2-3': ('1-1', 700, False), '2-4': ('1-3', 335, False),
 }
 
 
@@ -255,11 +255,6 @@ def compose(area):
 def far_sky(area):
     src, x, flip = SKIES[area]
     row = read_row(src)[3:3 + SKY_H, x:x + SKY_W].copy()
-    if src == '1-2':
-        coins = np.zeros((SKY_H, SKY_W), np.uint8)
-        for cx in (845, 881, 918, 955):
-            cv2.circle(coins, (cx - x, 207), 20, 255, -1)
-        row = cv2.inpaint(row, coins, 4, cv2.INPAINT_TELEA)
     if flip:
         row = row[:, ::-1].copy()
     if area.startswith('2'):

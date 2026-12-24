@@ -77,7 +77,7 @@ sono leggibili e corretti.
 | Ingrandimento sul canvas | 3,07–4,49× | **1,0×** (scene 2688×1036, un pixel per pixel di canvas) |
 | Titolo + livello 1 | 1,49 MB | 1,86 MB (limite 2) |
 | Sito intero | 2,08 MB | 3,04 MB (limite 5) |
-| Fondale più pesante | 154 KB circa | 286 KB (limite 500) |
+| Fondale più pesante | 166 KB | 286 KB (limite 500) |
 
 - Il cielo è un'immagine a parte, dietro la scena: serve anche alla parallasse di M4.
 - Nell'area 2-2 c'erano tre quadratini di colore fuori posto già nel disegno: coperti con la collina accanto.
@@ -85,3 +85,31 @@ sono leggibili e corretti.
   altrimenti non entrerebbero nella memoria del browser.
 
 ![Prima e dopo, stessi punti](bg-m2.webp)
+
+## M3: suolo dipinto = suolo calpestabile (v1.10.0)
+
+- **1-1:** si sale sul muretto e si attraversa il ponte, seguendo l'arco. Prima ci si passava davanti.
+- **1-2:** la piattaforma muschiosa è un blocco pieno di pietra, non più una lastra sospesa sugli alberi. Piedi sul
+  bordo dopo la buca; il muro e i gradini in fondo si salgono davvero. La buca è rimasta larga uguale.
+- **1-3:** quota dei piedi allineata al bordo delle pietre nei due tratti.
+- **2-3:** si sale sul muro di pietra con una scala; prima ci si camminava dentro.
+- Tre rampe di gradini aggiunte al disegno (1-1, 1-2, 2-3) con pietre degli stessi muri: senza, il personaggio
+  sarebbe salito a scatti su pareti verticali.
+- Quattro stelle spostate in alto col suolo che le sosteneva.
+- Tolte le righe orizzontali «da vecchio televisore» sopra il gioco: rigavano i fondali nuovi. La vignetta resta.
+- **Editor:** mostra la scena intera, cielo compreso, con la linea del terreno al posto giusto; le stelle si mettono
+  dove si vedono. Provati: disegno su un fondale, salvataggio, stella di un vecchio salvataggio (convertita al punto giusto).
+
+**Verifica:** 84 foto, una ogni 128 pixel in tutte le aree, più 18 su gradini, ponte, cambi di quota e orli della buca
+(`node tests/screens.mjs dist cartella telefono bordi`). Nessun piede nel vuoto o sepolto.
+Sui gradini il terreno è una rampa: i piedi possono scostarsi di pochi pixel dallo scalino.
+
+| Bot, 100 partite | M0 | M3 |
+|---|---|---|
+| bambino / distratto / cieco / corre | 100 / 88 / 99 / 100% | 100 / 85 / 97 / 100% |
+| mai salto | 0% | 0% |
+| stelle prese dal bambino | 6,9 | 7,3 |
+
+Il bot ora giudica una stella «alta» rispetto al suolo sotto di lei, non a una quota fissa: il suolo non è più piatto.
+
+![Gradini, ponte e buca](bg-m3.webp)

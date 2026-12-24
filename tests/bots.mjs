@@ -38,7 +38,7 @@ function simulate({ bot, level, games }) {
         const slow = bot === 'distratto';
         let danger = g.enemies.some((e) => !e.defeated && e.section === g.currentSection && e.x > hero.x && e.x - hero.x < Math.max(260, hero.vx * 0.45));
         for (let d = 20; d < Math.max(120, hero.vx * 0.28); d += 20) if (F.surf(hero.x + d, g.currentSection) === null) danger = true;
-        const star = g.collectibles.some((c) => !c.taken && c.section === g.currentSection && c.y < 870 && c.x > hero.x && c.x - hero.x < hero.vx * 0.42);
+        const star = g.collectibles.some((c) => !c.taken && c.section === g.currentSection && c.y < (F.surf(c.x, c.section) ?? 1098) - 228 && c.x > hero.x && c.x - hero.x < hero.vx * 0.42);
         if (!danger && star && hero.grounded && plan < 0 && random() < 0.2) press(0.2 + random() * 0.15);
         if (danger && !seen) { seen = true; skip = slow && random() < 0.35; }
         if (!danger) seen = false;
