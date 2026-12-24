@@ -20,7 +20,7 @@
 
 **Famiglia in Avventura** è un platform side-scroller a scorrimento orizzontale su canvas HTML5, in italiano, con protagonista una famiglia di quattro personaggi. Il giocatore guida la famiglia verso destra raccogliendo stelle, evitando o stordendo i nemici, e passando da un personaggio all'altro per sfruttare le rispettive abilità speciali.
 
-Il progetto gira su un server Node.js/Express con un database SQLite per la persistenza dei dati di terreno e degli sprite personalizzati.
+Il progetto è un sito statico: nessun server è necessario. Express e SQLite restano come comodità facoltativa per lo sviluppo.
 
 ### Caratteristiche principali
 
@@ -37,28 +37,27 @@ Il progetto gira su un server Node.js/Express con un database SQLite per la pers
 
 ```
 FamilyGame/
-├── project/
-│   ├── index.html              # Shell del gioco: layout, stile, controlli touch
-│   ├── main.js                 # Logica di gioco (canvas 2D, loop, fisica, HUD)
-│   ├── audio.js                # Gestione audio
-│   ├── terrain-editor.html     # Shell dell'editor: layout a due pannelli
-│   ├── terrain-editor.js       # Logica editor terreno + editor sprite
-│   ├── server.js               # Server Express + API SQLite
-│   ├── package.json
-│   ├── game-data.db            # Database SQLite (generato automaticamente)
-│   └── assets/
-│       ├── config.json         # Configurazione fisica e livelli
-│       ├── character-sprites/  # Sprite PNG per personaggi e nemici
-│       │   ├── dad/            # idle_left/right, walk_left/right_1-5, jump_left/right_1-3
-│       │   ├── mom/
-│       │   ├── kid/
-│       │   ├── teen/
-│       │   ├── banditi/
-│       │   ├── uomini_in_giacca/
-│       │   └── ragazzini_bulli/
-│       └── character-sprites.json
-├── SOLUTION.md                 # Questo file
-└── README.md
+├── README.md, SOLUTION.md
+├── package.json              # comandi: dev, build, test, art, deploy
+├── wrangler.jsonc            # Worker statico "familygame"
+├── art/                      # disegni originali, mai modificati né pubblicati
+├── tools/                    # build.mjs, optimize-art.mjs, serve.mjs
+├── tests/                    # smoke.mjs, layout.mjs, bots.mjs
+├── docs/playtest/REPORT.md   # prove e misure per versione
+└── project/
+    ├── index.html            # pagina del gioco: layout, controlli touch
+    ├── main.js               # logica: loop, fisica, schermate
+    ├── ui.js                 # testi, icone e pulsanti sul canvas
+    ├── assets.js             # caricamento a tappe, fogli sprite, disegni personalizzati
+    ├── level-data.js         # unisce config, terreno e modifiche salvate
+    ├── storage.js            # dove si salvano le modifiche (dispositivo o server)
+    ├── runtime.js            # dice se un server c'è: falso nel sito statico
+    ├── version.js            # versione e impronta degli asset
+    ├── terrain-editor.html/js
+    ├── _headers, 404.html    # cache e pagina d'errore su Cloudflare
+    ├── fonts/                # Press Start 2P e Baloo 2 (OFL)
+    ├── server.js             # facoltativo: Express + SQLite
+    └── assets/               # config.json, terrain.json, levels/, sprites/, ui/
 ```
 
 ---
@@ -67,7 +66,7 @@ FamilyGame/
 
 ### Font
 
-Caricati da Google Fonts tramite `<link rel="preconnect">` per prestazioni ottimali:
+Inclusi nel sito (`project/fonts/`, licenza OFL), senza richieste a terzi:
 
 | Font | Utilizzo |
 |------|---------|
@@ -131,122 +130,40 @@ Due `<div>` assoluti sovrapposti al canvas (z-index 5):
 
 ### Layout Responsivo
 
-```css
-.wrap {
-  max-width: min(480px, calc((100vh - 110px) * 1080 / 1440));
-}
-```
+Il canvas occupa l'altezza che resta tolti titolo (`--head`) e controlli touch (`--ctl`), quindi
+nessun pulsante può coprirlo. `body[data-input]` (`touch` o `keys`) segue l'ultimo input usato,
+`body[data-screen]` la schermata. In orizzontale su telefono i controlli stanno ai lati.
 
-La formula mantiene il canvas portrait sempre visibile con spazio per la titlebar e i controlli touch. Su schermi bassi (`max-height: 560px`) la titlebar scompare e il padding si riduce.
+### Testi sul canvas
+
+Si scrive solo con `ui.text(testo, riquadro, opzioni)`: il testo si adatta al riquadro.
+Con `ui.audit = []` ogni riquadro viene registrato e `tests/layout.mjs` controlla che non ce ne
+siano di sovrapposti, tagliati o coperti.
 
 ---
 
 ## Editor del Terreno e degli Sprite
 
-L'editor si apre da `terrain-editor.html` (link **Editor** nell'angolo del canvas di gioco).
+Si apre da `terrain-editor.html` (pulsante **Editor** su titolo, selezione e pausa).
 
-### Layout a Due Tab
-
-La topbar contiene due tab principali:
-
-| Tab | Contenuto |
+| Scheda | Contenuto |
 |-----|-----------|
-| **Terreno** (`#tab-terrain`) | Editor del profilo del terreno per livello/sezione |
-| **Sprite** (`#tab-sprites`) | Galleria e pixel-editor degli sprite di gioco |
+| **Terreno** | profilo del terreno, vuoti, ripristino |
+| **Disegni** | galleria e pixel editor di personaggi, nemici e sfondi |
+| **Stelle e nemici** | posizioni per livello e area |
 
-La funzione `switchMainTab(tab)` mostra/nasconde i pannelli aggiungendo la classe `.panel-hidden`.
-
-### Tab Terreno
-
-- Selettore livello (`Livello 1` / `Livello 2`)
-- Per livello: selettore di sezione e modalità (**Sposta**, **Aggiungi punto**, **Rimuovi punto**, **Solido/Vuoto**)
-- Legenda punti di controllo
-- Salvataggio via `POST /api/terrain` e localStorage come fallback
-
-### Tab Sprite
-
-Struttura a griglia `320px | 1fr`:
-
-```
-┌─────────────────────┬─────────────────────────────────────┐
-│  Galleria           │  Editor                             │
-│  ─────────────────  │  ─────────────────────────────────  │
-│  [Personaggi]       │  Intestazione: nome + pulsanti      │
-│  [Nemici]           │  Canvas pixel + sidebar strumenti   │
-│  [Sfondi]           │  Azioni: Salva / Upload / Scarica   │
-│                     │                                     │
-│  Sub-tab entità     │                                     │
-│  Griglia card       │                                     │
-└─────────────────────┴─────────────────────────────────────┘
-```
-
-#### Categorie del catalogo sprite
-
-```javascript
-const SPRITE_CATALOG = {
-  characters: [
-    { id: 'dad',  label: 'Papà',  color: '#32b4ea', walkCount: 5 },
-    { id: 'mom',  label: 'Mamma', color: '#ff6f91', walkCount: 5 },
-    { id: 'kid',  label: 'Bimbo', color: '#56de61', walkCount: 3 },
-    { id: 'teen', label: 'Teen',  color: '#ffbf38', walkCount: 5 }
-  ],
-  enemies: [
-    { id: 'banditi',           label: 'Banditi',           walkCount: 3 },
-    { id: 'uomini_in_giacca',  label: 'Uomini in Giacca',  walkCount: 3 },
-    { id: 'ragazzini_bulli',   label: 'Ragazzini Bulli',   walkCount: 3 }
-  ],
-  backgrounds: [
-    { id: 'level_strip_0', label: 'L1 Strip 1', path: './level_strip_0.png' },
-    // ... 7 strip totali per i due livelli
-  ]
-};
-```
-
-Ogni personaggio/nemico genera automaticamente frame per: `idle_left`, `idle_right`, `walk_left_1..N`, `walk_right_1..N`, `jump_left_1..3`, `jump_right_1..3`.
-
-Le card con override attivo mostrano un bordo verde (classe `.overridden`).
+In alto, sempre visibili: dove si salva (`Solo questo dispositivo` o `Server di sviluppo`), lo stato
+dell'ultimo salvataggio, `Esporta file` e `Importa file` (un unico JSON con tutto).
 
 ---
 
 ## Sistema di Override degli Sprite
 
-Gli sprite di gioco possono essere sostituiti senza modificare i file sorgente.
+I disegni personalizzati si salvano come `{ "dad/idle_right": "data:image/png;base64,..." }`
+(sfondi: `"level-1/2"` = livello 1, area 2) sotto la chiave `familygame-sprites`.
 
-### Chiave di storage
-
-```
-localStorage: 'familygame-sprites'  →  { "path/to/sprite.png": "data:image/png;base64,..." }
-SQLite:        tabella sprites, id = 1
-```
-
-### Flusso di caricamento in `main.js`
-
-```javascript
-const SPRITE_OVERRIDES_KEY = 'familygame-sprites';
-
-function getSpriteOverride(path) {
-  try {
-    const raw = window.localStorage.getItem(SPRITE_OVERRIDES_KEY);
-    if (!raw) return null;
-    return JSON.parse(raw)[path] ?? null;
-  } catch { return null; }
-}
-
-function loadImage(path) {
-  return new Promise((resolve) => {
-    const image = new Image();
-    image.onload = () => resolve(image);
-    image.onerror = () => resolve(null);
-    image.src = getSpriteOverride(path) || path;  // override se presente
-  });
-}
-```
-
-### Flusso di persistenza nell'editor
-
-1. All'avvio dell'editor: `GET /api/sprites` → se risponde con dati li carica, altrimenti usa localStorage
-2. Al salvataggio di uno sprite: aggiorna `spriteState.overrides[path]`, poi `POST /api/sprites` e localStorage
-3. Al reset: rimuove la chiave dall'oggetto overrides e salva
+`assets.js` li sostituisce ai ritagli dei fogli sprite durante il caricamento. `migrateOverrides`
+converte i salvataggi precedenti, che usavano il percorso dei PNG.
 
 ---
 
@@ -397,10 +314,7 @@ I nemici storditi mostrano stelle ✦ rotanti sopra la testa.
 
 ### HUD Abilità
 
-In basso a destra è presente un pannello HUD (168×96 px) con:
-- Nome dell'abilità attiva nel colore del personaggio corrente
-- Barra del cooldown (verde quando pronta, blu/grigia durante il raffreddamento)
-- Hint testuale
+Nella barra bassa: nome dell'abilità nel colore dell'eroe, `PRONTA` oppure la barra di ricarica.
 
 ---
 
@@ -410,6 +324,7 @@ In basso a destra è presente un pannello HUD (168×96 px) con:
 
 | Tasto | Funzione |
 |-------|---------|
+| `↓` / `S` | Scende più in fretta |
 | `←` / `A` | Cammina a sinistra |
 | `→` / `D` | Cammina a destra |
 | `↑` / `W` / `Spazio` | Salta |
@@ -418,22 +333,14 @@ In basso a destra è presente un pannello HUD (168×96 px) con:
 | `E` / `Tab` | Prossimo personaggio |
 | `Q` | Personaggio precedente |
 | `Esc` / `P` | Pausa / Riprendi |
+| `R` | Torna al menu (solo da pausa e fine partita) |
 | `Enter` | Conferma selezione nei menu |
 
 ### Touch (dispositivi mobili)
 
-La barra dei controlli appare solo su dispositivi con `pointer: coarse`:
-
-| Pulsante | Funzione |
-|---------|---------|
-| `◀` | Cammina a sinistra |
-| `▶` | Cammina a destra |
-| `▲ SALTA` | Salta |
-| `★` | Abilità speciale |
-| `⚡` | Corri |
-| `⇄` | Cambia personaggio |
-| `⏸` | Pausa |
-| `↺` | Ricomincia (visibile solo in Game Over) |
+◀ ▶ muovono (e nella selezione cambiano eroe), **SALTA** salta (e nella selezione conferma),
+**Scendi**, **Abilità**, **Corri**, **Cambia** (solo con Famiglia). Pausa in alto a destra.
+Pausa, game over e vittoria hanno i loro pulsanti sullo schermo.
 
 ---
 
@@ -481,15 +388,11 @@ CREATE TABLE sprites (
 
 Entrambe le tabelle usano il pattern "singleton" (`id = 1`), così c'è sempre al massimo un record.
 
-### Strategia di fallback
+### Quando il server viene usato
 
-```
-Server disponibile?
-  Sì → legge/scrive da SQLite via API REST
-  No → legge/scrive da localStorage del browser
-```
-
-Il client controlla la risposta del server e, in caso di errore di rete, cade silenziosamente su localStorage.
+`server.js` risponde a `/runtime.js` con `HAS_SERVER = true`; nel sito statico quel file dice
+`false` e nessuna chiamata a `/api/*` parte. Tutte le letture e i salvataggi passano da `storage.js`,
+che scrive sempre sul dispositivo e, se c'è, anche sul server, e riferisce l'esito reale.
 
 ---
 
@@ -516,19 +419,25 @@ requestAnimationFrame
 
 ### Fisica del personaggio
 
-- **Grounded**: accelerazione `PLAYER_WALK_ACCEL` (1200) / `PLAYER_RUN_ACCEL` (1900), drag `PLAYER_DRAG` (0.86)
-- **In aria**: `AIR_ACCEL` (1500), `AIR_DRAG` (0.985), gravità `GRAVITY` (4200)
-- **Coyote time**: 0.08 s (si può ancora saltare poco dopo aver lasciato il bordo)
-- **Jump buffer**: 0.12 s (il salto viene registrato anche se premuto leggermente prima di toccare terra)
+I valori stanno in `assets/config.json` (`physics`). Oggi: camminata 950, corsa 1450, stessa velocità
+massima in aria e a terra, gravità 4200, salto 2200, coyote time 0,08 s, jump buffer 0,12 s.
+
+### Vite, buche e ripartenze
+
+- 5 vite; dopo un colpo o una caduta 2 s di invulnerabilità (`invulnerableSeconds`).
+- Si rinasce nell'ultimo punto con almeno 420 unità di terreno davanti (`isSafeCheckpoint`).
+- Un salto corto si aggrappa al bordo entro 130 unità (`LEDGE_GRAB`); più in basso si cade.
+- Game over: `retryFromArea` riparte dall'inizio dell'area con le stelle già prese.
+- `enemyPace` ed `enemyWindup`, per livello, regolano velocità e preavviso dei nemici.
 
 ### Terreno
 
-Il profilo del terreno è una spline lineare a tratti (`terrainProfiles`) con punti di controllo `{x, y}` in coordinate sorgente (1536 px). Al momento del rendering viene scalato con `LEVEL_SCALE = LEVEL_BAND_HEIGHT / sourceSectionHeight`.
-
-La solidità del terreno (se il personaggio può attraversarlo) è definita da `solidSpans`: array di `{from, to}` in coordinate x sorgente.
+Per ogni area: una linea spezzata di punti `{x, y}` in pixel del disegno (larghezza 1536) e i tratti
+solidi `solidSpans`. Le aree hanno altezze diverse, quindi ognuna ha la sua scala: `1050 / altezza`
+(`sectionScale`). Stelle e nemici usano invece le coordinate del mondo.
 
 ### Sprite e animazioni
 
-Ogni personaggio ha sprite separati per direzione e frame di animazione. La funzione `loadImage(path)` restituisce una Promise; tutti gli sprite vengono caricati all'avvio in parallelo. Il sistema di override intercetta `loadImage()` sostituendo il `src` con il data URL dall'override se presente.
-
-L'animazione seleziona il frame in base a `game.walkPhase` (incrementato proporzionalmente alla velocità orizzontale) e allo stato del personaggio (`idle`, `walk`, `jump`).
+I fotogrammi sono ritagli di due fogli WebP descritti da `assets/sprites/atlas.json`:
+`"nome/stato": [x, y, larghezza, altezza, speculare]`. Caricamento a tappe: titolo (famiglia e prima
+area), poi nemici e resto del livello 1, poi il livello 2 quando si entra nell'area 2.

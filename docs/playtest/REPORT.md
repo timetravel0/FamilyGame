@@ -184,3 +184,18 @@ salva, ricarica, gioca, esporta, cancella, importa, spazio pieno), passati sia s
 
 **Residui:** il browser concede circa 5 MB: due o tre sfondi ridisegnati lo riempiono (l'editor lo dice).
 Safari può cancellare i dati di un sito non visitato da 7 giorni: per questo c'è l'esportazione.
+
+## M6 — Forma del deploy e rete di sicurezza (v1.6.0)
+
+- `npm run build` produce `dist/`: 32 file, 2,08 MB, solo ciò che va online. Si ferma se le versioni non
+  coincidono, se un file supera 500 KB, se il totale supera 5 MB, se manca un file citato o se una pagina
+  carica risorse da altri siti.
+- `wrangler.jsonc`: Worker statico `familygame`, indirizzi puliti, pagina 404 in italiano.
+- `npm test`: 15 controlli su `dist/` in Chrome, al primo errore in console fallisce.
+  `npm run test:all` aggiunge layout (99 combinazioni) e difficoltà (500 partite).
+- Provato nel runtime Cloudflare **locale** (`wrangler dev`) e con `wrangler deploy --dry-run`:
+  HTML e JS rivalidati, asset e font `immutable` per un anno, `/terrain-editor` pulito, 404 corretto.
+  Prima visita 1,47 MB, seconda visita **3 KB**.
+- `README.md` alla radice; `SOLUTION.md` aggiornata a come funziona ora.
+
+**Non fatto, per scelta:** nessun Worker creato, niente pubblicato.

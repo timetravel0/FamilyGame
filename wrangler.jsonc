@@ -1,0 +1,11 @@
+{
+  // Sito statico su Cloudflare Workers: nessun codice lato server, solo i file di dist/.
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "familygame",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./dist",
+    "html_handling": "auto-trailing-slash",
+    "not_found_handling": "404-page"
+  }
+}
