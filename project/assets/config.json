@@ -1,10 +1,10 @@
 {
   "game": {
-    "title": "Family Game",
+    "title": "Famiglia in Avventura",
     "subtitle": "Una storia di famiglia",
     "totalGems": 10,
     "timerSeconds": 238,
-    "startMessage": "Corri verso destra e raccogli le stelle",
+    "startMessage": "Corri a destra e prendi le stelle",
     "startLives": 3,
     "comboWindow": 2.5,
     "energyDepletionRate": 0.03,
@@ -49,9 +49,9 @@
     {
       "id": "dad",
       "name": "Papà",
-      "label": "PAPA",
+      "label": "PAPÀ",
       "color": "#32b4ea",
-      "description": "Forte e protettivo, sempre pronto all avventura",
+      "description": "Forte e protettivo, sempre pronto all'avventura",
       "stats": [6, 5, 4, 4],
       "speed": 1480,
       "scale": 1.58,
@@ -121,7 +121,7 @@
         { "sy": 341, "sh": 341 },
         { "sy": 682, "sh": 342 }
       ],
-      "startMessage": "Corri verso destra e raccogli le stelle"
+      "startMessage": "Corri a destra e prendi le stelle"
     },
     {
       "id": "level-2",
@@ -142,7 +142,7 @@
         { "sy": 768, "sh": 256 }
       ],
       "mirrorCollectibles": true,
-      "startMessage": "Secondo livello: continua verso destra"
+      "startMessage": "Livello 2: adesso si fa sul serio!"
     }
   ],
   "collectibles": [

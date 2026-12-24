@@ -53,3 +53,31 @@ abilità). "Finisce" = arriva al livello 2.
 ![Telefono](m0-telefono.webp)
 ![Desktop](m0-desktop.webp)
 ![Livello 2 ed editor](m0-livello2-editor.webp)
+
+## M1 — HUD e layout (v1.1.0)
+
+**Causa della classe di difetti:** i testi del canvas erano scritti a coordinate fisse,
+senza sapere quanto fossero larghi. Ora ogni testo passa da `ui.js`, dichiara un
+riquadro e si adatta; un registro permette di verificare i riquadri a macchina.
+
+- Barra alta: livello/area, stelle, tempo, vite in quattro colonne. Messaggio e combo impilati.
+- Barra bassa: obiettivo a tutta larghezza, avanzamento, punti, abilità col suo stato.
+- Editor e Pausa fuori dal canvas; Editor assente durante la partita.
+- Controlli touch in uno spazio riservato: non coprono più il gioco. In orizzontale ai lati.
+- Selezione: cinque carte intere, Famiglia in due file; carta, targhetta e statistiche
+  leggono lo stesso indice. ◀ ▶ e il pulsante grande funzionano anche qui.
+- Pausa, fine partita e vittoria hanno pulsanti veri, con testi diversi per tocco e tastiera.
+- Icone disegnate a pixel o SVG al posto dei glifi (⏸ ⚡ ◀ su iPhone diventano emoji).
+- Font inclusi nel sito (OFL): nessuna richiesta a Google.
+- `R` azzerava la partita all'istante, accanto a `E` (cambia eroe): ora vale solo in pausa.
+- Pausa automatica se la pagina va in secondo piano.
+
+**Verifica:** 9 formati (360×640, 390×844, 390×664, 430×932, 844×390, 667×331,
+820×1180, 1280×800, 1366×600) × 11 schermate = 99 combinazioni, 0 sovrapposizioni o tagli.
+Testo minimo a 390×844: 13,9 px. Partita giocata con multitouch e con tastiera.
+
+**Residuo:** in orizzontale su iPhone SE (667×331) il testo minimo scende a 8,9 px;
+in verticale è comodo ovunque.
+
+![390](m1-390.webp)
+![Altri formati](m1-layout.webp)

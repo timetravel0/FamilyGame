@@ -1,10 +1,17 @@
 import { audio } from './audio.js';
+import { createUi } from './ui.js';
+import { VERSION } from './version.js';
 
 const WIDTH = 1080;
 const HEIGHT = 1440;
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
 ctx.imageSmoothingEnabled = false;
+const ui = createUi(ctx);
+
+// Il mondo si vede tra le due barre dell'interfaccia
+const HUD_TOP = 188;
+const HUD_BOTTOM = 1222;
 
 const palette = {
   night: '#03192f',
@@ -123,7 +130,7 @@ const DEFAULT_CONFIG = {
     subtitle: 'Una storia di famiglia',
     totalGems: 10,
     timerSeconds: 238,
-    startMessage: 'Corri verso destra e raccogli le stelle',
+    startMessage: 'Corri a destra e prendi le stelle',
     startLives: 3,
     comboWindow: 2.5,
     energyDepletionRate: 0.03,
@@ -269,7 +276,7 @@ function normalizeLevelEntry(entry, fallback, index) {
     enemies: Array.isArray(entry?.enemies) && entry.enemies.length
       ? entry.enemies.map(e => ({ section: Number(e.section) || 0, x: Number(e.x) || 0, type: String(e.type || 'banditi') }))
       : undefined,
-    startMessage: entry?.startMessage || (index === 0 ? DEFAULT_CONFIG.game.startMessage : 'Secondo livello: continua verso destra'),
+    startMessage: entry?.startMessage || (index === 0 ? DEFAULT_CONFIG.game.startMessage : 'Livello 2: adesso si fa sul serio!'),
   };
 }
 
@@ -360,7 +367,7 @@ function buildLevelDefinitions(loadedConfig) {
       enemyCounts: fallbackLevel.enemyCounts,
       enemies: terrainFallbackForIndex(1).enemies,
       mirrorCollectibles: true,
-      startMessage: 'Secondo livello: continua verso destra'
+      startMessage: 'Livello 2: adesso si fa sul serio!'
     }, fallbackLevel, 1)
   ];
 }
@@ -496,10 +503,10 @@ const controls = {
 
 // Abilità uniche per personaggio. cooldown 0 = abilità contestuale (legata al salto/caduta)
 const ABILITIES = {
-  dad:  { name: 'SPINTA',  cooldown: 3.5, color: '#32b4ea', hint: 'Onda d urto: stordisce i nemici vicini' },
-  mom:  { name: 'DOPPIO SALTO', cooldown: 0, color: '#ff6f91', hint: 'Premi salto di nuovo a mezz aria' },
-  kid:  { name: 'PLANATA', cooldown: 0, color: '#56de61', hint: 'Tieni premuto abilità per planare' },
-  teen: { name: 'SCATTO',  cooldown: 1.6, color: '#ffbf38', hint: 'Scatto orizzontale veloce' }
+  dad:  { name: 'SPINTA',  cooldown: 3.5, color: '#32b4ea', hint: 'stordisce i nemici vicini' },
+  mom:  { name: 'DOPPIO SALTO', cooldown: 0, color: '#ff6f91', hint: 'premi Abilità mentre sei in aria' },
+  kid:  { name: 'PLANATA', cooldown: 0, color: '#56de61', hint: 'tieni premuto Abilità per scendere piano' },
+  teen: { name: 'SCATTO',  cooldown: 1.6, color: '#ffbf38', hint: 'uno sprint velocissimo in avanti' }
 };
 const GLIDE_MAX_FALL = 360;     // velocità di caduta massima durante la planata del Bimbo
 const DASH_SPEED_MULT = 1.7;    // moltiplicatore velocità durante lo scatto del Teen
@@ -510,6 +517,7 @@ const FAST_FALL_EXTRA  = 2.2;   // gravità extra premendo giù in aria
 
 const game = {
   screen: GAME_SCREENS.TITLE_SCREEN,
+  inputMode: window.matchMedia?.('(pointer: coarse)').matches ? 'touch' : 'keys',
   prevScreen:      null,
   winBonus:        0,
   gemsCollected:   0,
@@ -537,8 +545,8 @@ const game = {
   checkpointX: 220,
   jumpLock: false,
   jumpBuffer: 0,
-  message: 'Corri verso destra e raccogli le stelle',
-  showCenterMessage: false,
+  message: '',
+  messageTimer: 0,
   lastCheckpointSoundX: 220,
   family: [],
   collectibles: [],
@@ -579,8 +587,6 @@ let OVERLAY_MAX_ALPHA = 0.78;
 let formation = [];
 
 let characterOptions = [];
-
-let selectionHitBoxes = [];
 
 function mergeConfig(loadedConfig) {
   if (!loadedConfig) {
@@ -630,7 +636,6 @@ function applyConfig(loadedConfig) {
   game.totalGems = levelDefinitions.reduce((total, level) => total + (level.collectibles?.length || 0), 0) || Number(config.game.totalGems) || DEFAULT_CONFIG.game.totalGems;
   game.lives = Number(config.game.startLives) || DEFAULT_CONFIG.game.startLives;
   game.timer = Number(config.game.timerSeconds) || DEFAULT_CONFIG.game.timerSeconds;
-  game.message = config.game.startMessage || DEFAULT_CONFIG.game.startMessage;
   game.comboWindow = Number(config.game.comboWindow) || DEFAULT_CONFIG.game.comboWindow;
   game.energyDepletionRate = Number(config.game.energyDepletionRate) || DEFAULT_CONFIG.game.energyDepletionRate;
   game.energyRecoveryPerGem = Number(config.game.energyRecoveryPerGem) || DEFAULT_CONFIG.game.energyRecoveryPerGem;
@@ -694,7 +699,7 @@ function applyConfig(loadedConfig) {
     key: 'family',
     label: 'FAMIGLIA',
     color: '#fff4ca',
-    description: 'Tutti insieme: il gioco usa l intero gruppo',
+    description: 'Tutti insieme, nessuno resta indietro',
     stats: [6, 6, 5, 6]
   });
 
@@ -704,17 +709,22 @@ function applyConfig(loadedConfig) {
   game.currentLevelIndex = clamp(game.currentLevelIndex || 0, 0, Math.max(0, levelDefinitions.length - 1));
 }
 
-function pxText(text, x, y, color = palette.white, scale = 1, align = 'left') {
+// Testi volanti nel mondo (+1, COMBO, KO!): restano sempre dentro lo schermo.
+function floatText(text, x, y, color, scale = 1) {
+  const size = Math.round(30 * scale) + 8;
   ctx.save();
-  ctx.font = `900 ${48 * scale}px Consolas, monospace`;
-  ctx.textAlign = align;
+  ctx.font = `400 ${size}px "Press Start 2P", monospace`;
+  ctx.textAlign = 'center';
   ctx.textBaseline = 'top';
   ctx.lineJoin = 'round';
-  ctx.lineWidth = Math.max(5, 9 * scale);
+  const half = ctx.measureText(text).width / 2 + 14;
+  const cx = clamp(x, half, WIDTH - half);
+  const cy = clamp(y, HUD_TOP + 10, HUD_BOTTOM - size - 10);
+  ctx.lineWidth = Math.max(6, size * 0.26);
   ctx.strokeStyle = '#020816';
-  ctx.strokeText(text, x, y);
+  ctx.strokeText(text, cx, cy);
   ctx.fillStyle = color;
-  ctx.fillText(text, x, y);
+  ctx.fillText(text, cx, cy);
   ctx.restore();
 }
 
@@ -752,8 +762,15 @@ function setControlState(name, pressed) {
   if (!(name in controls)) {
     return;
   }
-  controls[name] = pressed;
-  if (name === 'jump' && pressed && game.screen !== GAME_SCREENS.CHARACTER_SELECT) {
+  if (game.screen === GAME_SCREENS.CHARACTER_SELECT) {
+    // Nella scelta dell'eroe gli stessi pulsanti cambiano carta e confermano
+    if (pressed && (name === 'left' || name === 'right')) moveCharacterSelection(name === 'left' ? -1 : 1);
+    if (pressed && name === 'jump') confirmCharacterSelection();
+    controls[name] = false;
+    return;
+  }
+  controls[name] = pressed && game.screen === GAME_SCREENS.PLAYING;
+  if (name === 'jump' && pressed) {
     game.jumpBuffer = JUMP_BUFFER_TIME;
   }
   if (name === 'ability' && pressed) {
@@ -787,6 +804,7 @@ function bindDpad() {
   const zone = document.getElementById('tc-lr');
   if (!zone) return;
   const active = new Map(); // pointerId → 'left' | 'right'
+  const held = {};
 
   function getSide(e) {
     const rect = zone.getBoundingClientRect();
@@ -795,8 +813,10 @@ function bindDpad() {
 
   function syncDpad() {
     const sides = new Set(active.values());
-    setControlState('left',  sides.has('left'));
-    setControlState('right', sides.has('right'));
+    for (const side of ['left', 'right']) {
+      if (sides.has(side) !== Boolean(held[side])) setControlState(side, sides.has(side));
+      held[side] = sides.has(side);
+    }
     document.querySelector('.tc-left-arrow')?.classList.toggle('active',  sides.has('left'));
     document.querySelector('.tc-right-arrow')?.classList.toggle('active', sides.has('right'));
   }
@@ -826,30 +846,9 @@ function bindDpad() {
 }
 
 function bindPauseButton() {
-  const btn = document.getElementById('pause-btn');
-  if (!btn) return;
-  btn.addEventListener('pointerdown', (e) => {
-    e.preventDefault();
-    if (audio.init) audio.init(); // Initialize audio on first touch
-    btn.setPointerCapture(e.pointerId);
-    if (game.screen === GAME_SCREENS.PLAYING) {
-      setGameScreen(GAME_SCREENS.PAUSED);
-    } else if (game.screen === GAME_SCREENS.PAUSED) {
-      setGameScreen(GAME_SCREENS.PLAYING);
-    }
-  });
-}
-
-function bindRestartButton() {
-  const btn = document.getElementById('restart-btn');
-  if (!btn) return;
-  btn.addEventListener('pointerdown', (e) => {
-    e.preventDefault();
-    if (audio.init) audio.init(); // Initialize audio on first touch
-    btn.setPointerCapture(e.pointerId);
-    if (game.screen === GAME_SCREENS.GAMEOVER || game.screen === GAME_SCREENS.WIN) {
-      setGameScreen(GAME_SCREENS.CHARACTER_SELECT);
-    }
+  document.getElementById('pause-btn')?.addEventListener('click', () => {
+    if (audio.init) audio.init();
+    if (game.screen === GAME_SCREENS.PLAYING) setGameScreen(GAME_SCREENS.PAUSED);
   });
 }
 
@@ -865,23 +864,33 @@ function bindSwitchButton() {
   btn.addEventListener('contextmenu', (e) => e.preventDefault());
 }
 
-function updateRestartButtonVisibility() {
-  const btn = document.getElementById('restart-btn');
-  if (!btn) return;
-  const shouldShow = game.screen === GAME_SCREENS.GAMEOVER || game.screen === GAME_SCREENS.WIN;
-  btn.style.display = shouldShow ? '' : 'none';
-
-  const pauseBtn = document.getElementById('pause-btn');
-  if (pauseBtn) {
-    pauseBtn.style.display = shouldShow ? 'none' : '';
-  }
-
-  // Il pulsante "cambia personaggio" serve solo in modalità famiglia durante il gioco
+// L'HTML attorno al canvas segue la schermata e il tipo di input.
+function syncShell() {
+  document.body.dataset.screen = game.screen;
+  document.body.dataset.input = game.inputMode;
   const switchBtn = document.getElementById('switch-btn');
-  if (switchBtn) {
-    const showSwitch = game.screen === GAME_SCREENS.PLAYING && game.family.length > 1;
-    switchBtn.style.display = showSwitch ? '' : 'none';
-  }
+  if (switchBtn) switchBtn.style.display = game.selectedCharacter === 'family' ? '' : 'none';
+  const label = document.getElementById('jump-label');
+  if (label) label.textContent = game.screen === GAME_SCREENS.CHARACTER_SELECT ? 'GIOCA' : 'SALTA';
+}
+
+function setInputMode(mode) {
+  if (game.inputMode === mode) return;
+  game.inputMode = mode;
+  syncShell();
+}
+
+function releaseControls() {
+  for (const name of Object.keys(controls)) setControlState(name, false);
+}
+
+function showMessage(text, seconds = 2) {
+  game.message = text;
+  game.messageTimer = seconds;
+}
+
+function getLevelStars() {
+  return { taken: game.collectibles.filter((item) => item.taken).length, total: game.collectibles.length };
 }
 
 const SPRITE_OVERRIDES_KEY = 'familygame-sprites';
@@ -1403,7 +1412,7 @@ function triggerAbility() {
       for (const m of game.family) {
         if (m !== player && !m.grounded) m.vy = -JUMP_VELOCITY * 0.85;
       }
-      spawnText(player.x, player.y - 130, '✦ SALTO', ABILITIES.mom.color, 0.85);
+      spawnText(player.x, player.y - 130, 'DOPPIO SALTO!', ABILITIES.mom.color, 0.85);
       if (audio.jump) audio.jump();
     }
   }
@@ -1457,8 +1466,7 @@ function respawnFamilyAtCheckpoint() {
   game.jumpLock = false;
   game.jumpBuffer = 0;
   game.lastCheckpointSoundX = checkpointX;
-  game.message = 'Riprova con un salto';
-  game.showCenterMessage = true;
+  showMessage('Riprova con un salto');
 }
 
 function placeFamilyAtSectionStart(sectionIndex) {
@@ -1483,7 +1491,7 @@ function loadLevelState(levelIndex, sectionIndex = 0) {
   game.checkpointX = SECTION_START_X;
   game.levelTitle = level.title;
   game.levelSubtitle = level.subtitle;
-  game.message = level.startMessage || config.game.startMessage || DEFAULT_CONFIG.game.startMessage;
+  showMessage(level.startMessage || config.game.startMessage || DEFAULT_CONFIG.game.startMessage, 3);
   game.levelBackgroundPath = level.backgroundPath || LEVEL_IMAGE_PATH;
   placeFamilyAtSectionStart(sectionIndex);
   seedCollectibles();
@@ -1499,8 +1507,6 @@ function advanceToNextLevel() {
   }
 
   loadLevelState(nextLevelIndex, 0);
-  game.showCenterMessage = true;
-  game.message = `${game.levelTitle} iniziato`;
   spawnText(game.cameraX + WIDTH / 2, HEIGHT / 2, 'NUOVO LIVELLO!', palette.energy, 1.1);
   return true;
 }
@@ -1534,8 +1540,8 @@ function setGameScreen(newScreen) {
       break;
   }
 
-  // Update button visibility based on new screen state
-  updateRestartButtonVisibility();
+  if (newScreen !== GAME_SCREENS.PLAYING) releaseControls();
+  syncShell();
 }
 
 function resetGame() {
@@ -1559,8 +1565,7 @@ function resetGame() {
   game.lives = Number(config.game.startLives) || DEFAULT_CONFIG.game.startLives;
   game.energy = 10;
   game.timer = Number(config.game.timerSeconds) || DEFAULT_CONFIG.game.timerSeconds;
-  game.message = config.game.startMessage || DEFAULT_CONFIG.game.startMessage;
-  game.showCenterMessage = false;
+  game.messageTimer = 0;
   game.lastCheckpointSoundX = SECTION_START_X;
   game.currentLevelIndex = 0;
   loadLevelState(0, 0);
@@ -1578,20 +1583,6 @@ function confirmCharacterSelection() {
 function moveCharacterSelection(direction) {
   const count = characterOptions.length;
   game.selectedOptionIndex = (game.selectedOptionIndex + direction + count) % count;
-}
-
-function drawSky() {
-  const blocks = 80;
-  for (let i = 0; i < blocks; i++) {
-    const y = 145 + i * 12;
-    const blend = i / blocks < 0.5 ? palette.sunset2 : palette.sunset1;
-    pixelRect(0, y, WIDTH, 12, blend);
-  }
-  pixelRect(0, 145, WIDTH, 190, palette.pinkTop);
-  for (let i = 0; i < 7; i++) {
-    pixelRect(50 + i * 130, 300 + ((i % 2) * 45), 170, 26, '#f7b076');
-    pixelRect(90 + i * 110, 350 + ((i % 3) * 36), 140, 20, '#ea9277');
-  }
 }
 
 function drawSkyParallax(cameraX) {
@@ -1632,25 +1623,6 @@ function drawHillsAndTown(offsetX = 0) {
   pixelRect(offsetX, 1040, WIDTH, 180, palette.road);
   pixelRect(offsetX, 1220, WIDTH, 60, '#8a6a4e');
   pixelRect(offsetX, 1280, WIDTH, 120, '#2f2a2b');
-}
-
-function drawFence(offsetX = 0) {
-  for (let i = 0; i < 15; i++) {
-    pixelRect(offsetX + 40 + i * 72, 900, 18, 120, palette.fence);
-  }
-  pixelRect(offsetX + 20, 940, WIDTH - 40, 16, '#8f5f34');
-  pixelRect(offsetX + 20, 992, WIDTH - 40, 16, '#6e4528');
-}
-
-function drawBigTree(offsetX = 0) {
-  const baseX = 750;
-  pixelRect(offsetX + baseX + 140, 420, 62, 560, '#69442d');
-  for (let i = 0; i < 35; i++) {
-    const x = 650 + ((i * 43) % 380);
-    const y = 260 + ((i * 31) % 420);
-    const c = i % 3 === 0 ? palette.treeLight : i % 3 === 1 ? palette.treeMid : palette.treeDark;
-    pixelRect(offsetX + x, y, 110, 70, c);
-  }
 }
 
 function drawSpriteMember(member, t, cameraX = 0, spriteAtlas = sprites) {
@@ -1720,23 +1692,6 @@ function drawShockwave(cameraX = 0) {
   ctx.restore();
 }
 
-function drawLampAndSign(offsetX = 0) {
-  pixelRect(offsetX + 145, 700, 20, 420, '#2f3944');
-  pixelRect(offsetX + 125, 670, 60, 50, '#1f252f');
-  pixelRect(offsetX + 136, 686, 38, 30, '#f7da9f');
-
-  pixelRect(offsetX + 800, 760, 170, 370, '#6e4528');
-  pixelRect(offsetX + 806, 768, 158, 278, '#8d5a33');
-  pxText('A CASA', offsetX + 885, 800, '#ffd888', 0.45, 'center');
-  pxText('E DOVE', offsetX + 885, 855, '#ffd888', 0.45, 'center');
-  pxText('SIAMO', offsetX + 885, 910, '#ffd888', 0.45, 'center');
-  pxText('INSIEME', offsetX + 885, 965, '#ffd888', 0.45, 'center');
-  pxText('❤', offsetX + 885, 1020, '#ff5f6f', 0.45, 'center');
-
-  pixelRect(offsetX + 980, 930, 88, 88, '#1f6eb8');
-  pxText('→', offsetX + 1022, 946, '#eef7ff', 0.75, 'center');
-}
-
 function drawCollectible(item, t, cameraX = 0) {
   if (item.taken) {
     return;
@@ -1763,255 +1718,168 @@ function formatTimer(seconds) {
   return `${minutes}:${rest}`;
 }
 
-function getSectionStars(sectionIndex = game.currentSection) {
-  return game.collectibles.filter((item) => item.section === sectionIndex);
-}
+function drawHUD() {
+  pixelRect(0, 0, WIDTH, HUD_TOP, '#020816');
+  pixelRect(0, HUD_TOP - 10, WIDTH, 10, palette.hudLine);
 
-function getHudMessage() {
-  if (game.completed) {
-    return game.gemsCollected >= game.totalGems ? 'Tutte le stelle raccolte' : 'Schermata completata';
+  ui.text(`LIVELLO ${game.currentLevelIndex + 1}`, { x: 28, y: 18, w: 300, h: 74 }, { size: 56, color: '#bfe7ff' });
+  ui.text(`AREA ${game.currentSection + 1} DI ${LEVEL_SEGMENTS.length}`, { x: 28, y: 100, w: 300, h: 56 }, { size: 42, color: '#fff7b8' });
+
+  const stars = getLevelStars();
+  ui.icon('star', 356, 28, 54);
+  ui.text(`${stars.taken}/${stars.total}`, { x: 424, y: 18, w: 176, h: 74 }, { size: 58, color: '#ffe66d' });
+  ui.text(stars.taken >= stars.total ? 'TUTTE!' : 'STELLE', { x: 350, y: 100, w: 230, h: 56 }, { size: 42, color: stars.taken >= stars.total ? '#8dff8f' : '#ffffff' });
+
+  const hurry = game.timer < 30;
+  ui.text(formatTimer(game.timer), { x: 612, y: 18, w: 160, h: 74 }, { size: 58, color: hurry ? '#ff7979' : '#ffffff', align: 'center' });
+  ui.text('TEMPO', { x: 612, y: 100, w: 160, h: 56 }, { size: 42, color: hurry ? '#ff7979' : '#bfe7ff', align: 'center' });
+
+  const maxLives = Math.max(game.lives, Number(config.game.startLives) || 3);
+  const slot = Math.min(56, 260 / maxLives);
+  for (let i = 0; i < maxLives; i++) {
+    ui.icon('heart', 796 + i * slot, 38, slot * 0.72, i < game.lives ? undefined : '#33283f');
   }
-  if (game.timer <= 0) {
-    return 'Tempo terminato';
+  ui.text('VITE', { x: 790, y: 100, w: 260, h: 56 }, { size: 42, color: '#ff9db1' });
+
+  // Sotto la barra: prima il messaggio, poi la combo. Mai nello stesso posto.
+  let y = HUD_TOP + 16;
+  if (game.messageTimer > 0 && game.screen === GAME_SCREENS.PLAYING) {
+    ui.rect(190, y, 700, 82, '#020816');
+    ui.rect(190, y + 74, 700, 8, palette.hudLine);
+    ui.text(game.message.toUpperCase(), { x: 206, y: y + 2, w: 668, h: 70 }, { size: 44, color: '#fff7b8', align: 'center' });
+    y += 94;
   }
-  return game.message;
-}
-
-function drawHUD(t) {
-  const levelCount = Math.max(1, game.levelCount || levelDefinitions.length || 1);
-  const currentLevel = game.currentLevelIndex + 1;
-
-  pixelRect(0, 0, WIDTH, 162, '#020816');
-  pixelRect(0, 150, WIDTH, 12, palette.hudLine);
-
-  pxText(`LIVELLO ${currentLevel}/${levelCount}`, 40, 24, '#bfe7ff', 0.98);
-  pxText(`AREA ${game.currentSection + 1}/${LEVEL_SEGMENTS.length}`, 40, 98, '#fff7b8', 0.68);
-
-  pxText(`STELLE ${game.gemsCollected}/${game.totalGems}`, 388, 24, '#ffe66d', 0.98, 'center');
-  pxText(game.completed ? 'COMPLETATO' : 'RACCOGLI', 388, 98, game.completed ? '#8dff8f' : '#ffffff', 0.68, 'center');
-
-  pxText(formatTimer(game.timer), 652, 22, game.timer < 30 ? '#ff7979' : '#ffffff', 1.12, 'center');
-  pxText('TEMPO', 652, 102, '#bfe7ff', 0.62, 'center');
-
-  pxText('VITE', 804, 28, '#ff6b8a', 0.72);
-  for (let i = 0; i < game.lives; i++) {
-    pxText('♥', 804 + i * 38, 86, palette.heart, 0.95, 'center');
+  if (game.combo >= 2 && game.screen === GAME_SCREENS.PLAYING) {
+    ui.text(`COMBO x${game.combo}`, { x: 190, y, w: 700, h: 80 }, { size: 36 + game.comboPulse * 70, color: palette.gold1, align: 'center', font: 'pixel' });
   }
-
-  if (game.combo >= 2) {
-    const pulseScale = 0.85 + game.comboPulse * 1.2;
-    pxText(`×${game.combo} COMBO`, WIDTH / 2, 168, palette.gold1, pulseScale, 'center');
-  }
-
-  drawAbilityIndicator();
 }
 
 function drawAbilityIndicator() {
-  const key = getActiveKey();
-  const ab = ABILITIES[key];
+  const ab = ABILITIES[getActiveKey()];
   if (!ab) {
     return;
   }
-  const w = 168;
-  const h = 96;
-  const x = WIDTH - w - 12;
-  const y = 172;
-  const hasCooldown = ab.cooldown > 0;
-  const ready = !hasCooldown || game.abilityCooldown <= 0;
-
-  pixelRect(x, y, w, h, '#020816');
-  pixelRect(x + 4, y + 4, w - 8, 8, ab.color);
-  pxText(ab.name, x + w / 2, y + 18, ready ? ab.color : '#6a7b90', 0.5, 'center');
-
-  if (hasCooldown) {
-    const ratio = ready ? 1 : 1 - game.abilityCooldown / ab.cooldown;
-    drawBar(x + 14, y + 50, w - 28, 22, ratio, ready ? ab.color : '#3a78c0');
-    pxText(ready ? 'PRONTO' : '...', x + w / 2, y + 74, ready ? '#8dff8f' : '#9fb6cf', 0.36, 'center');
+  const ready = !ab.cooldown || game.abilityCooldown <= 0;
+  ui.icon('star', 500, 1364, 46, ready ? ab.color : '#5a6b80');
+  ui.text(ab.name, { x: 566, y: 1354, w: 270, h: 66 }, { size: 42, color: ready ? ab.color : '#9fb6cf' });
+  if (ready) {
+    ui.text('PRONTA', { x: 846, y: 1354, w: 206, h: 66 }, { size: 42, color: '#8dff8f', align: 'right' });
   } else {
-    pxText('SEMPRE PRONTO', x + w / 2, y + 56, '#8dff8f', 0.34, 'center');
+    drawBar(850, 1372, 202, 32, 1 - game.abilityCooldown / ab.cooldown, '#3a78c0');
   }
-}
-
-function drawCenterPanel() {
-  const message = getHudMessage();
-  if (!game.showCenterMessage) {
-    return;
-  }
-
-  pixelRect(214, 178, 652, 76, '#020816');
-  pixelRect(214, 246, 652, 8, palette.hudLine);
-  pxText(message.toUpperCase(), WIDTH / 2, 193, game.completed ? '#8dff8f' : '#fff7b8', 0.62, 'center');
 }
 
 function drawBottomPanels() {
   const player = game.family[0];
-  const scoreDisplay = game.score * game.scoreMultiplier;
-  const distanceRatio = clamp((player.x - SECTION_START_X) / Math.max(1, SECTION_END_VISUAL_X - SECTION_START_X), 0, 1);
-  pxText(`PUNTI ${String(scoreDisplay).padStart(4, '0')}`, 952, 1394, '#ffe66d', 0.68, 'center');
-  const jumpState = player.grounded ? 'SALTO PRONTO' : 'IN ARIA';
-  const isLastSectionOfLevel = game.currentSection >= LEVEL_SEGMENTS.length - 1;
-  const nextGoal = isLastSectionOfLevel
-    ? (game.currentLevelIndex < (game.levelCount || levelDefinitions.length) - 1 ? 'COMPLETA IL LIVELLO' : 'RAGGIUNGI IL TRAGUARDO')
-    : 'RAGGIUNGI IL BORDO DESTRO';
+  const ratio = clamp((player.x - SECTION_START_X) / Math.max(1, SECTION_END_VISUAL_X - SECTION_START_X), 0, 1);
+  const lastSection = game.currentSection >= LEVEL_SEGMENTS.length - 1;
+  const lastLevel = game.currentLevelIndex >= levelDefinitions.length - 1;
+  const goal = !lastSection ? 'CORRI FINO AL BORDO DESTRO' : lastLevel ? 'RAGGIUNGI IL TRAGUARDO' : 'ANCORA UN PO\': FINISCI IL LIVELLO';
 
-  pixelRect(0, 1298, WIDTH, 142, '#020816');
-  pixelRect(0, 1298, WIDTH, 12, palette.hudLine);
-
-  pxText(nextGoal, 40, 1328, '#fff7b8', 0.74);
-  drawBar(40, 1392, 460, 34, distanceRatio, '#ffbf38', '#3f3142');
-
-  pxText(jumpState, 690, 1328, player.grounded ? '#8dff8f' : '#bfe7ff', 0.76, 'center');
-  pxText('SPAZIO SALTA  SHIFT CORRI', 690, 1394, '#ffffff', 0.48, 'center');
-
-  pxText('R RESET', 952, 1328, '#bfe7ff', 0.62, 'center');
+  pixelRect(0, HUD_BOTTOM, WIDTH, HEIGHT - HUD_BOTTOM, '#020816');
+  pixelRect(0, HUD_BOTTOM, WIDTH, 10, palette.hudLine);
+  ui.text(goal, { x: 28, y: 1242, w: 1024, h: 62 }, { size: 46, color: '#fff7b8' });
+  drawBar(28, 1310, 1024, 34, ratio, '#ffbf38', '#3f3142');
+  ui.text(`PUNTI ${game.score * game.scoreMultiplier}`, { x: 28, y: 1354, w: 440, h: 66 }, { size: 46, color: '#ffe66d' });
+  drawAbilityIndicator();
 }
 
-function drawSelectionSprite(spriteKey, x, y, scale = 2.4) {
+// Disegna il personaggio più grande possibile dentro il riquadro, coi piedi sul fondo.
+function drawSelectionSprite(spriteKey, box, maxScale = 2.4) {
   const frame = sprites[spriteKey]?.right?.idle;
   if (!frame) {
     return;
   }
-  const w = frame.width || frame.naturalWidth || 1;
-  const h = frame.height || frame.naturalHeight || 1;
-  ctx.drawImage(frame, x - (w * scale) / 2, y - h * scale, w * scale, h * scale);
+  const w = frame.width || 1;
+  const h = frame.height || 1;
+  const scale = Math.min(maxScale, box.w / w, box.h / h);
+  ctx.drawImage(frame, box.x + (box.w - w * scale) / 2, box.y + box.h - h * scale, w * scale, h * scale);
 }
 
 function drawStatRows(option, x, y) {
-  const icons = ['♥', '⚔', '◆', '▲'];
-  for (let row = 0; row < option.stats.length; row++) {
-    pxText(icons[row], x, y + row * 36, row === 0 ? palette.heart : '#fff4ca', 0.44);
+  ['heart', 'sword', 'shield', 'boot'].forEach((icon, row) => {
+    ui.icon(icon, x, y + row * 40, 28);
     for (let i = 0; i < 6; i++) {
-      pixelRect(x + 42 + i * 20, y + 8 + row * 36, 15, 18, i < option.stats[row] ? '#56de61' : '#1c2937');
+      pixelRect(x + 44 + i * 20, y + 3 + row * 40, 15, 22, i < option.stats[row] ? '#56de61' : '#1c2937');
     }
-  }
+  });
 }
 
 function drawCharacterCard(option, index, x, y, w, h) {
   const selected = index === game.selectedOptionIndex;
-  const border = selected ? '#ffe66d' : option.color;
-  const fill = selected ? '#14253f' : '#07152a';
-
-  pixelRect(x - 6, y - 6, w + 12, h + 12, border);
+  const edge = selected ? 10 : 5;
+  pixelRect(x - edge, y - edge, w + edge * 2, h + edge * 2, selected ? '#ffe66d' : option.color);
   pixelRect(x, y, w, h, '#020816');
-  pixelRect(x + 8, y + 8, w - 16, h - 16, fill);
-  pxText(option.label, x + w / 2, y + 22, option.color, option.key === 'family' ? 0.56 : 0.5, 'center');
+  pixelRect(x + 6, y + 6, w - 12, h - 12, selected ? '#1b3054' : '#07152a');
+  ui.text(option.label, { x: x + 8, y: y + 10, w: w - 16, h: 60 }, { size: 42, color: option.color, align: 'center' });
 
   if (option.key === 'family') {
-    drawSelectionSprite('dad', x + 58, y + 258, 1.45);
-    drawSelectionSprite('mom', x + 108, y + 260, 1.35);
-    drawSelectionSprite('kid', x + 148, y + 260, 1.35);
-    drawSelectionSprite('teen', x + 186, y + 260, 1.35);
+    // Quattro figure in due file, tutte dentro la carta
+    drawSelectionSprite('mom', { x: x + 14, y: y + 82, w: 80, h: 142 });
+    drawSelectionSprite('teen', { x: x + 94, y: y + 82, w: 80, h: 142 });
+    drawSelectionSprite('dad', { x: x + 14, y: y + 206, w: 80, h: 156 });
+    drawSelectionSprite('kid', { x: x + 94, y: y + 246, w: 80, h: 116 });
   } else {
-    drawSelectionSprite(option.key, x + w / 2, y + 292, 2.0);
+    drawSelectionSprite(option.key, { x: x + 12, y: y + 82, w: w - 24, h: 280 }, 1.62);
   }
 
-  pixelRect(x + 14, y + 314, w - 28, 150, 'rgba(0, 8, 18, 0.72)');
-  drawStatRows(option, x + 26, y + 330);
-
-  if (selected) {
-    pxText('▼', x + w / 2, y + h + 12, '#ffe66d', 0.7, 'center');
-  }
-
-  selectionHitBoxes[index] = { x, y, w, h };
+  pixelRect(x + 10, y + 374, w - 20, 172, 'rgba(0, 8, 18, 0.72)');
+  drawStatRows(option, x + 14, y + 386);
+  ui.buttons.push({ x, y, w, h, action: () => { game.selectedOptionIndex = index; } });
 }
 
 function drawTitleScreen(t) {
-  // Draw background sky
   drawSkyParallax(t * 0.03);
   drawHillsAndTown(0);
-
-  // Dark overlay
-  const alpha = 0.6 + Math.sin(t * 0.003) * 0.1;
-  pixelRect(0, 0, WIDTH, HEIGHT, `rgba(0, 0, 0, ${alpha})`);
-
-  const cx = WIDTH / 2;
-
-  // Title with glow effect
-  const titlePulse = 1 + Math.sin(t * 0.004) * 0.05;
-  
-  // Title shadow
-  pxText('FAMILY GAME', cx + 4, 384, '#000000', 2.2 * titlePulse, 'center');
-  // Main title
-  pxText('FAMILY GAME', cx, 380, palette.gold1, 2.2 * titlePulse, 'center');
-  
-  // Subtitle
-  pxText('Una storia di famiglia', cx, 520, '#ffffff', 1.1, 'center');
-
-  // Decorative line
-  pixelRect(cx - 280, 580, 560, 4, palette.gold1);
-  pixelRect(cx - 200, 590, 400, 2, '#ffe66d');
-
-  // Instructions box
-  pixelRect(cx - 320, 700, 640, 340, '#020816');
-  pixelRect(cx - 320, 696, 640, 8, palette.gold1);
-  pixelRect(cx - 320, 1032, 640, 8, palette.gold1);
-
-  // Instructions text
-  pxText('COME GIOCARE', cx, 750, '#ffe66d', 0.9, 'center');
-  
-  pxText('◀ ▶  Muovi a sinistra/destra', cx, 830, '#bfe7ff', 0.72, 'center');
-  pxText('▲  o  SPAZIO  —  Salta', cx, 900, '#bfe7ff', 0.72, 'center');
-  pxText('⚡  o  SHIFT  —  Corri', cx, 970, '#bfe7ff', 0.72, 'center');
-  pxText('ESC  —  Pausa', cx, 1040, '#bfe7ff', 0.72, 'center');
-
-  // Start prompt with blinking effect
-  const blinkAlpha = 0.5 + Math.sin(t * 0.006) * 0.5;
-  if (blinkAlpha > 0.3) {
-    pixelRect(cx - 240, 1140, 480, 80, `rgba(26, 160, 80, ${blinkAlpha * 0.3})`);
-    pxText('TOCCA PER INIZIARE', cx, 1180, '#8dff8f', 0.95 * titlePulse, 'center');
-  }
-
-  // Version info
-  pxText('v1.0', cx, 1380, '#4a5568', 0.5, 'center');
+  pixelRect(0, 0, WIDTH, HEIGHT, 'rgba(0, 0, 0, 0.55)');
+  const touch = game.inputMode === 'touch';
+  ui.text('FAMIGLIA', { x: 60, y: 280, w: 960, h: 130 }, { size: 96, color: palette.gold1, align: 'center', font: 'pixel' });
+  ui.text('IN AVVENTURA', { x: 60, y: 420, w: 960, h: 110 }, { size: 72, color: palette.gold1, align: 'center', font: 'pixel' });
+  ui.text('Una storia di famiglia', { x: 60, y: 560, w: 960, h: 90 }, { size: 60, align: 'center' });
+  ui.text(touch ? 'TOCCA PER GIOCARE' : 'PREMI UN TASTO PER GIOCARE', { x: 60, y: 1080, w: 960, h: 110 }, { size: 68, color: '#8dff8f', align: 'center' });
+  ui.text(`v${VERSION}`, { x: 780, y: 1366, w: 270, h: 56 }, { size: 36, color: '#cfc4f0', align: 'right' });
 }
 
 function drawCharacterSelection(t) {
-  selectionHitBoxes = [];
   drawSkyParallax(t * 0.04);
   drawHillsAndTown(0);
   pixelRect(0, 0, WIDTH, HEIGHT, 'rgba(1, 6, 16, 0.35)');
 
-  pixelRect(0, 0, WIDTH, 150, '#020816');
-  pixelRect(0, 146, WIDTH, 8, palette.hudLine);
-  pxText(String(config.game.title || DEFAULT_CONFIG.game.title).toUpperCase(), WIDTH / 2, 24, '#ffe66d', 1.0, 'center');
-  pxText(String(config.game.subtitle || DEFAULT_CONFIG.game.subtitle).toUpperCase(), WIDTH / 2, 92, '#9dd3ff', 0.48, 'center');
-  pxText('P1', 40, 42, '#32b4ea', 0.86);
-  pxText('MAPPA', 930, 42, '#56de61', 0.62, 'center');
-
-  pixelRect(184, 206, 712, 122, '#020816');
-  pixelRect(194, 216, 692, 102, '#111927');
-  pixelRect(184, 320, 712, 8, palette.hudLine);
-  pxText('SCEGLI IL TUO PERSONAGGIO', WIDTH / 2, 238, '#ffe66d', 0.78, 'center');
+  ui.panel(110, 70, 860, 150, palette.hudLine);
+  ui.text('SCEGLI IL TUO PERSONAGGIO', { x: 134, y: 92, w: 812, h: 104 }, { size: 60, color: '#ffe66d', align: 'center' });
 
   const cardW = 188;
-  const cardH = 486;
-  const gap = 18;
+  const cardH = 560;
+  const gap = 20;
   const startX = Math.round((WIDTH - (cardW * characterOptions.length + gap * (characterOptions.length - 1))) / 2);
-  for (let i = 0; i < characterOptions.length; i++) {
-    drawCharacterCard(characterOptions[i], i, startX + i * (cardW + gap), 390, cardW, cardH);
-  }
+  characterOptions.forEach((option, i) => drawCharacterCard(option, i, startX + i * (cardW + gap), 280, cardW, cardH));
 
+  // Targhetta, statistiche e carta evidenziata leggono tutte lo stesso indice
   const selected = characterOptions[game.selectedOptionIndex];
-  pixelRect(200, 948, 680, 130, '#020816');
-  pixelRect(210, 958, 660, 110, '#07152a');
-  pixelRect(200, 1070, 680, 8, selected.color);
-  pxText(selected.label, WIDTH / 2, 968, selected.color, 0.72, 'center');
-  pxText(selected.description.toUpperCase(), WIDTH / 2, 1012, '#ffffff', 0.4, 'center');
-  const selAbility = ABILITIES[selected.key];
-  if (selAbility) {
-    pxText(`ABILITA: ${selAbility.name}`, WIDTH / 2, 1046, selAbility.color, 0.42, 'center');
-  } else {
-    pxText('CAMBIA EROE CON Q/E - OGNUNO HA LA SUA ABILITA', WIDTH / 2, 1046, '#ffe66d', 0.34, 'center');
+  const ability = ABILITIES[selected.key];
+  const color = selected.color;
+  const pointerX = startX + game.selectedOptionIndex * (cardW + gap) + cardW / 2;
+  for (let i = 0; i < 5; i++) pixelRect(pointerX - 6 - i * 6, 858 + i * 6, 12 + i * 12, 6, color);
+  ui.panel(60, 888, 960, 260, color);
+  ui.text(selected.label, { x: 90, y: 902, w: 900, h: 68 }, { size: 60, color, align: 'center' });
+  ui.text(selected.description, { x: 90, y: 970, w: 900, h: 60 }, { size: 44, align: 'center' });
+  ui.text(ability ? `${ability.name}: ${ability.hint}` : 'Cambia eroe quando vuoi: ognuno ha la sua abilità',
+    { x: 90, y: 1030, w: 900, h: 104 }, { size: 44, color: '#ffe66d', align: 'center', lines: 2 });
+
+  ui.button('GIOCA', { x: 330, y: 1190, w: 420, h: 130 }, confirmCharacterSelection, { size: 68 });
+  arrowButton('left', 130, () => moveCharacterSelection(-1));
+  arrowButton('right', 810, () => moveCharacterSelection(1));
+  if (game.inputMode === 'keys') {
+    ui.text('← → per cambiare, Invio per giocare', { x: 60, y: 1344, w: 960, h: 64 }, { size: 44, color: '#cfe6ff', align: 'center' });
   }
+}
 
-  selectionHitBoxes.confirm = { x: 348, y: 1122, w: 384, h: 92 };
-  pixelRect(348, 1122, 384, 92, '#0b531f');
-  pixelRect(362, 1136, 356, 64, '#168f35');
-  pxText('CONFERMA', WIDTH / 2, 1142, '#ffffff', 0.76, 'center');
-
-  pxText('←  →  CAMBIA', 300, 1248, '#ffe66d', 0.54, 'center');
-  pxText('INVIO / SPAZIO  GIOCA', 780, 1248, '#9dd3ff', 0.54, 'center');
-  pxText('IN GIOCO:  F ABILITA   Q/E CAMBIA EROE', WIDTH / 2, 1306, '#b78bff', 0.44, 'center');
+function arrowButton(icon, x, action) {
+  const box = { x, y: 1190, w: 140, h: 130 };
+  pixelRect(box.x, box.y, box.w, box.h, '#51407f');
+  pixelRect(box.x + 8, box.y + 8, box.w - 16, box.h - 22, '#2f234d');
+  ui.icon(icon, box.x + 42, box.y + 30, 56);
+  ui.buttons.push({ ...box, action });
 }
 
 function drawSparkles(t) {
@@ -2029,7 +1897,7 @@ function drawCollectibleSparkle(item, t, cameraX = 0) {
   if (!blink || item.taken || item.section !== game.currentSection) {
     return;
   }
-  pxText('✦', item.x - cameraX - 8, item.y - 22, '#fff0a8', 0.35, 'center');
+  pixelRect(item.x - cameraX - 12, item.y - 22, 6, 6, '#fff0a8');
 }
 
 function drawCollectibleLayer(t, cameraX = 0) {
@@ -2084,7 +1952,7 @@ function drawParticles(cameraX = 0) {
       const s = Math.round(p.size * (0.4 + alpha * 0.6));
       ctx.fillRect(Math.round(p.x - cameraX - s / 2), Math.round(p.y - s / 2), s, s);
     } else {
-      pxText(p.text, p.x - cameraX, p.y, p.color, p.scale, 'center');
+      floatText(p.text, p.x - cameraX, p.y, p.color, p.scale);
     }
   }
   ctx.globalAlpha = 1;
@@ -2110,7 +1978,7 @@ function drawEnemies(cameraX = 0) {
       const cy = enemy.y - Math.max(118, (enemy.scale || 1) * 132) - 18;
       for (let i = 0; i < 3; i++) {
         const a = t * 0.006 + (i * Math.PI * 2) / 3;
-        pxText('✦', cx + Math.cos(a) * 26, cy + Math.sin(a) * 10, '#bfe7ff', 0.42, 'center');
+        ui.icon('star', cx + Math.cos(a) * 30 - 9, cy + Math.sin(a) * 10 - 9, 18, '#bfe7ff');
       }
     }
   }
@@ -2282,7 +2150,6 @@ function drawWorld(cameraX, t) {
   const levelAsset = level ? levelBackgrounds.get(level.id) : null;
   if (levelAsset?.ready) {
     const section = LEVEL_SEGMENTS[game.currentSection];
-    const levelBottom = LEVEL_BAND_Y + Math.round(section.sh * LEVEL_SCALE);
     const stripImage = levelAsset.stripImages?.[game.currentSection];
     if (stripImage?.naturalWidth) {
       ctx.drawImage(
@@ -2293,7 +2160,6 @@ function drawWorld(cameraX, t) {
         Math.round(section.sh * LEVEL_SCALE)
       );
     }
-    pixelRect(0, levelBottom, WIDTH, Math.max(0, 1312 - levelBottom), '#181b24');
   } else {
     drawSkyParallax(cameraX);
   }
@@ -2329,6 +2195,7 @@ function updateGame(dt) {
 
   game.timer = Math.max(0, game.timer - dt);
   game.abilityCooldown = Math.max(0, game.abilityCooldown - dt);
+  game.messageTimer = Math.max(0, game.messageTimer - dt);
   if (game.dashTimer > 0) game.dashTimer = Math.max(0, game.dashTimer - dt);
   if (game.shockwave) {
     game.shockwave.age += dt;
@@ -2404,8 +2271,6 @@ function updateGame(dt) {
     game.jumpLock = true;
     game.jumpBuffer = 0;
     audio.jump();
-    game.message = 'Salta il vuoto';
-    game.showCenterMessage = true;
   }
 
   const activeFormation = getActiveFormation();
@@ -2430,8 +2295,7 @@ function updateGame(dt) {
       offscreen.height = HEIGHT;
       offscreen.getContext('2d').drawImage(canvas, 0, 0);
       placeFamilyAtSectionStart(game.currentSection + 1);
-      game.message = `Schermata ${game.currentSection + 1} di ${LEVEL_SEGMENTS.length}`;
-      game.showCenterMessage = true;
+      showMessage(`Area ${game.currentSection + 1} di ${LEVEL_SEGMENTS.length}`);
       game.transition = { progress: 0, duration: 0.55, offscreen };
       spawnText(game.cameraX + WIDTH / 2, HEIGHT / 2, 'AVANTI!', palette.energy, 1.2);
       return;
@@ -2536,7 +2400,7 @@ function updateGame(dt) {
       game.score += multiplier;         // ← punteggio con bonus combo
       spawnText(player.x, player.y - 120, `+${multiplier}`, palette.gold1);
       if (game.combo >= 2) {
-        spawnText(player.x, player.y - 200, `×${game.combo} COMBO!`, palette.gold2);
+        spawnText(player.x, player.y - 200, `COMBO x${game.combo}!`, palette.gold2);
       }
       game.energy = Math.min(10, game.energy + game.energyRecoveryPerGem); // Legacy, no longer used
       audio.collectStar();
@@ -2548,10 +2412,6 @@ function updateGame(dt) {
     }
   }
 
-  if (!game.completed && game.gemsCollected < game.totalGems && game.timer > 0 && player.grounded) {
-    game.message = 'Raccogli le stelle lungo il percorso';
-    game.showCenterMessage = false;
-  }
 }
 
 function drawOverlay(alpha, color = '#000000') {
@@ -2565,111 +2425,53 @@ function drawOverlay(alpha, color = '#000000') {
 
 function drawPauseOverlay() {
   drawOverlay(game.overlayAlpha, '#000818');
-  const cx = WIDTH / 2;
-
-  pixelRect(cx - 360, 490, 720, 520, '#020816');
-  pixelRect(cx - 360, 486, 720, 8, palette.hudLine);
-  pixelRect(cx - 360, 1002, 720, 8, '#4a3a78');
-
-  pxText('⏸', cx - 210, 558, '#bfe7ff', 1.4, 'center');
-  pxText('PAUSA', cx + 60, 558, '#bfe7ff', 1.4, 'center');
-
-  pixelRect(cx - 320, 610, 640, 4, '#2c2350');
-
-  const col1 = cx - 260;
-  const col2 = cx + 80;
-  pxText('STELLE',  col1, 660, '#7a8fa8', 0.64);
-  pxText(`${game.gemsCollected} / ${game.totalGems}`, col2, 660, palette.gold1, 0.9);
-
-  pxText('TEMPO',   col1, 740, '#7a8fa8', 0.64);
-  pxText(formatTimer(game.timer), col2, 740, game.timer < 30 ? '#ff7979' : '#ffffff', 0.9);
-
-  pxText('PUNTI',   col1, 820, '#7a8fa8', 0.64);
-  pxText(String(game.score * game.scoreMultiplier).padStart(5, '0'), col2, 820, '#ffe66d', 0.9);
-
-  pxText('VITE',    col1, 900, '#7a8fa8', 0.64);
-  for (let i = 0; i < Math.max(game.lives, 0); i++) {
-    pxText('♥', col2 + i * 42, 900, palette.heart, 0.88);
-  }
-
-  pixelRect(cx - 340, 1040, 680, 80, '#0d1f0d');
-  pixelRect(cx - 340, 1036, 680, 6, '#2a6b2a');
-  pxText('ESC — RIPRENDI', cx - 80, 1060, '#8dff8f', 0.72, 'center');
-  pxText('R — MENU', cx + 200, 1060, '#ff9f9f', 0.72, 'center');
+  const stars = getLevelStars();
+  ui.panel(150, 330, 780, 520, palette.hudLine);
+  ui.text('PAUSA', { x: 180, y: 354, w: 720, h: 110 }, { size: 60, color: '#bfe7ff', align: 'center', font: 'pixel' });
+  resultRow('Stelle', `${stars.taken} / ${stars.total}`, 480, '#ffd23f');
+  resultRow('Tempo', formatTimer(game.timer), 566, '#ffffff');
+  resultRow('Punti', String(game.score * game.scoreMultiplier), 652, '#ffe66d');
+  resultRow('Vite', String(Math.max(0, game.lives)), 738, '#ff9db1');
+  ui.button(game.inputMode === 'keys' ? 'RIPRENDI (Esc)' : 'RIPRENDI', { x: 150, y: 890, w: 780, h: 130 }, () => setGameScreen(GAME_SCREENS.PLAYING), { size: 60 });
+  ui.button(game.inputMode === 'keys' ? 'TORNA AL MENU (R)' : 'TORNA AL MENU', { x: 150, y: 1046, w: 780, h: 110 }, () => setGameScreen(GAME_SCREENS.CHARACTER_SELECT), { fill: '#3a2c63', edge: '#51407f', size: 48 });
 }
 
-function drawGameOverOverlay(t) {
-  drawOverlay(game.overlayAlpha, '#1a0000');
-  const cx = WIDTH / 2;
-
-  const pulse = 0.9 + Math.sin(t * 0.004) * 0.08;
-  pxText('GAME OVER', cx, 480, palette.heart, 2.0 * pulse, 'center');
-
-  const reason = game.gameOverReason === 'timer'
-    ? 'IL TEMPO È SCADUTO'
-    : game.gameOverReason === 'lives'
-    ? 'HAI ESAURITO LE VITE'
-    : 'GAME OVER';
-  pxText(reason, cx, 660, '#ff9f9f', 0.78, 'center');
-
-  pixelRect(cx - 300, 740, 600, 340, '#020816');
-  pixelRect(cx - 300, 736, 600, 8, palette.heart);
-  pixelRect(cx - 300, 1072, 600, 8, palette.heart);
-
-  pxText('STELLE RACCOLTE', cx, 770, '#bfe7ff', 0.64, 'center');
-  pxText(`${game.gemsCollected} / ${game.totalGems}`, cx, 830, palette.gold1, 1.1, 'center');
-
-  pxText('PUNTEGGIO', cx, 920, '#bfe7ff', 0.64, 'center');
-  const winBonusDisplay = game.score * game.scoreMultiplier;
-  pxText(String(winBonusDisplay).padStart(5, '0'), cx, 980, '#ffe66d', 1.1, 'center');
-
-  pixelRect(cx - 280, 1110, 560, 100, '#3d0a0a');
-  pixelRect(cx - 268, 1122, 536, 76, '#7a1212');
-  pxText('R — RIGIOCA', cx, 1138, '#ffffff', 0.82, 'center');
+function resultRow(label, value, y, color) {
+  ui.text(label, { x: 200, y, w: 380, h: 76 }, { size: 52, color: '#bfe7ff' });
+  ui.text(value, { x: 590, y, w: 290, h: 76 }, { size: 60, color, align: 'right' });
 }
 
-function drawWinOverlay(t) {
+function drawGameOverOverlay() {
+  drawOverlay(game.overlayAlpha, '#12001a');
+  const reason = game.gameOverReason === 'timer' ? 'Il tempo è scaduto' : 'Hai finito le vite';
+  ui.panel(110, 330, 860, 480, palette.heart);
+  ui.text('CI SEI QUASI!', { x: 140, y: 356, w: 800, h: 110 }, { size: 56, color: '#ff8fa8', align: 'center', font: 'pixel' });
+  ui.text(reason, { x: 140, y: 470, w: 800, h: 80 }, { size: 52, align: 'center' });
+  resultRow('Stelle', `${game.gemsCollected} / ${game.totalGems}`, 580, '#ffd23f');
+  resultRow('Punti', String(game.score * game.scoreMultiplier), 676, '#ffe66d');
+  ui.button(game.inputMode === 'keys' ? 'RIPROVA (Invio)' : 'RIPROVA', { x: 150, y: 860, w: 780, h: 140 }, () => setGameScreen(GAME_SCREENS.CHARACTER_SELECT), { size: 64 });
+}
+
+function drawWinOverlay() {
   drawOverlay(game.overlayAlpha, '#001208');
-  const cx = WIDTH / 2;
-
-  const pulse = 0.95 + Math.sin(t * 0.005) * 0.06;
-  pxText('MISSIONE', cx, 390, palette.gold1, 1.7 * pulse, 'center');
-  pxText('COMPLETATA!', cx, 510, palette.energy, 1.5 * pulse, 'center');
-
-  pixelRect(cx - 340, 640, 680, 460, '#020816');
-  pixelRect(cx - 340, 636, 680, 8, palette.energy);
-  pixelRect(cx - 340, 1092, 680, 8, palette.energy);
-
-  pxText('STELLE',       cx - 260, 672, '#bfe7ff', 0.64);
-  pxText(`${game.gemsCollected}/${game.totalGems}`, cx + 80, 672, palette.gold1, 0.9);
-
-  pxText('PUNTEGGIO',    cx - 260, 752, '#bfe7ff', 0.64);
-  const gameOverScoreDisplay = game.score * game.scoreMultiplier;
-  pxText(String(gameOverScoreDisplay).padStart(5, '0'), cx + 80, 752, '#ffe66d', 0.9);
-
-  pxText('BONUS TEMPO',  cx - 260, 832, '#bfe7ff', 0.64);
-  pxText(`+${String(game.winBonus).padStart(4, '0')}`, cx + 80, 832, palette.energy, 0.9);
-
-  pixelRect(cx - 300, 930, 600, 4, '#334455');
-
-  const totalScore = game.score * game.scoreMultiplier + game.winBonus;
-  pxText('TOTALE',       cx - 260, 960, '#ffffff', 0.8);
-  pxText(String(totalScore).padStart(6, '0'), cx + 80, 960, palette.gold2, 1.0);
-
-  // Rating 1-3 stelle basato su gemsCollected
-  const starRating = game.gemsCollected >= game.totalGems ? 3
-    : game.gemsCollected >= Math.ceil(game.totalGems * 0.7) ? 2
-    : 1;
+  ui.panel(110, 230, 860, 780, palette.energy);
+  ui.text('MISSIONE', { x: 140, y: 256, w: 800, h: 90 }, { size: 60, color: palette.gold1, align: 'center', font: 'pixel' });
+  ui.text('COMPLETATA!', { x: 140, y: 346, w: 800, h: 90 }, { size: 56, color: palette.energy, align: 'center', font: 'pixel' });
+  const rating = game.gemsCollected >= game.totalGems ? 3 : game.gemsCollected >= Math.ceil(game.totalGems * 0.7) ? 2 : 1;
   for (let i = 0; i < 3; i++) {
-    pxText('★', cx - 80 + i * 76, 1020, i < starRating ? palette.gold1 : '#334455', 0.9, 'center');
+    ui.icon('star', 330 + i * 150, 456, 108, i < rating ? undefined : '#334455');
   }
-
-  pixelRect(cx - 280, 1120, 560, 100, '#0b3018');
-  pixelRect(cx - 268, 1132, 536, 76, '#168f35');
-  pxText('R — GIOCA ANCORA', cx, 1148, '#ffffff', 0.76, 'center');
+  const points = game.score * game.scoreMultiplier;
+  resultRow('Stelle', `${game.gemsCollected} / ${game.totalGems}`, 600, '#ffd23f');
+  resultRow('Punti', String(points), 688, '#ffe66d');
+  resultRow('Bonus tempo', `+${game.winBonus}`, 776, '#8dff8f');
+  pixelRect(200, 868, 680, 6, '#334455');
+  resultRow('Totale', String(points + game.winBonus), 890, palette.gold2);
+  ui.button(game.inputMode === 'keys' ? 'GIOCA ANCORA (Invio)' : 'GIOCA ANCORA', { x: 150, y: 1050, w: 780, h: 130 }, () => setGameScreen(GAME_SCREENS.CHARACTER_SELECT), { size: 60 });
 }
 
 function renderScene(t) {
+  ui.beginFrame();
   ctx.clearRect(0, 0, WIDTH, HEIGHT);
   ctx.imageSmoothingEnabled = false;
 
@@ -2680,10 +2482,9 @@ function renderScene(t) {
     ctx.save();
     ctx.translate(WIDTH - offset, 0);
     drawWorld(game.cameraX, t);
-    drawCenterPanel();
     drawSparkles(t);
     drawBottomPanels();
-    drawHUD(t);
+    drawHUD();
     ctx.restore();
     ctx.save();
     ctx.translate(-offset, 0);
@@ -2703,31 +2504,31 @@ function renderScene(t) {
 
     case GAME_SCREENS.PLAYING:
       drawWorld(game.cameraX, t);
-      drawCenterPanel();
-      drawSparkles(t);
+        drawSparkles(t);
       drawBottomPanels();
-      drawHUD(t);
+      drawHUD();
       break;
 
     case GAME_SCREENS.PAUSED:
       drawWorld(game.cameraX, t);
-      drawCenterPanel();
-      drawSparkles(t);
+        drawSparkles(t);
       drawBottomPanels();
-      drawHUD(t);
+      drawHUD();
       drawPauseOverlay();
       break;
 
     case GAME_SCREENS.GAMEOVER:
       drawWorld(game.cameraX, t);
-      drawHUD(t);
-      drawGameOverOverlay(t);
+      drawBottomPanels();
+      drawHUD();
+      drawGameOverOverlay();
       break;
 
     case GAME_SCREENS.WIN:
       drawWorld(game.cameraX, t);
-      drawHUD(t);
-      drawWinOverlay(t);
+      drawBottomPanels();
+      drawHUD();
+      drawWinOverlay();
       break;
   }
 }
@@ -2740,195 +2541,123 @@ function render(t) {
   requestAnimationFrame(render);
 }
 
+const KEY_CONTROLS = {
+  arrowleft: 'left', a: 'left', arrowright: 'right', d: 'right',
+  arrowup: 'jump', w: 'jump', ' ': 'jump', arrowdown: 'down', s: 'down',
+  shift: 'run', f: 'ability', k: 'ability'
+};
+
 window.addEventListener('keydown', (e) => {
-  if (audio.init) audio.init(); // Initialize audio on first keypress
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (audio.init) audio.init(); // l'audio parte solo dopo un gesto
+  setInputMode('keys');
   const key = e.key.toLowerCase();
-  
-  // Handle title screen - any key starts the game
-  if (game.screen === GAME_SCREENS.TITLE_SCREEN) {
-    e.preventDefault();
-    setGameScreen(GAME_SCREENS.CHARACTER_SELECT);
-    return;
-  }
-  
-  if (game.screen === GAME_SCREENS.CHARACTER_SELECT) {
-    if (key === 'arrowleft' || key === 'a') {
-      e.preventDefault();
-      moveCharacterSelection(-1);
-    } else if (key === 'arrowright' || key === 'd') {
-      e.preventDefault();
-      moveCharacterSelection(1);
-    } else if (key === 'enter' || key === ' ') {
-      e.preventDefault();
-      confirmCharacterSelection();
-    }
-    return;
-  }
+  const confirm = key === 'enter' || key === ' ';
 
-  if (game.screen === GAME_SCREENS.PAUSED) {
-    if (key === 'escape') {
-      e.preventDefault();
-      setGameScreen(GAME_SCREENS.PLAYING);
-    } else if (key === 'r') {
+  switch (game.screen) {
+    case GAME_SCREENS.TITLE_SCREEN:
+      if (key === 'tab' || key === 'shift' || e.repeat) return;
       e.preventDefault();
       setGameScreen(GAME_SCREENS.CHARACTER_SELECT);
-    }
-    return;
+      return;
+    case GAME_SCREENS.CHARACTER_SELECT:
+      if (KEY_CONTROLS[key] === 'left' || KEY_CONTROLS[key] === 'right') {
+        e.preventDefault();
+        moveCharacterSelection(KEY_CONTROLS[key] === 'left' ? -1 : 1);
+      } else if (confirm && !e.repeat) {
+        e.preventDefault();
+        confirmCharacterSelection();
+      }
+      return;
+    case GAME_SCREENS.PAUSED:
+      if (e.repeat) return;
+      if (key === 'escape' || key === 'p' || confirm) {
+        e.preventDefault();
+        setGameScreen(GAME_SCREENS.PLAYING);
+      } else if (key === 'r') {
+        setGameScreen(GAME_SCREENS.CHARACTER_SELECT);
+      }
+      return;
+    case GAME_SCREENS.GAMEOVER:
+    case GAME_SCREENS.WIN:
+      // Mezzo secondo di respiro: chi sta martellando il salto non salta il riepilogo
+      if (e.repeat || game.overlayTimer < 0.6) return;
+      if (confirm || key === 'r') {
+        e.preventDefault();
+        ui.buttons[0]?.action();
+      }
+      return;
   }
 
-  if (game.screen === GAME_SCREENS.GAMEOVER) {
-    if (key === 'r') {
-      e.preventDefault();
-      setGameScreen(GAME_SCREENS.CHARACTER_SELECT);
-    }
-    return;
-  }
-
-  if (game.screen === GAME_SCREENS.WIN) {
-    if (key === 'r') {
-      e.preventDefault();
-      setGameScreen(GAME_SCREENS.CHARACTER_SELECT);
-    }
-    return;
-  }
-
-  if (key === 'escape') {
+  if (key === 'escape' || key === 'p') {
     e.preventDefault();
-    setGameScreen(GAME_SCREENS.PAUSED);
-    return;
-  }
-
-  if (key === 'arrowleft' || key === 'a') {
+    if (!e.repeat) setGameScreen(GAME_SCREENS.PAUSED);
+  } else if (key === 'e' || key === 'tab' || key === 'q') {
     e.preventDefault();
-    setControlState('left', true);
-  } else if (key === 'arrowright' || key === 'd') {
+    if (!e.repeat) cycleActiveCharacter(key === 'q' ? -1 : 1);
+  } else if (KEY_CONTROLS[key]) {
     e.preventDefault();
-    setControlState('right', true);
-  } else if (key === 'arrowup' || key === 'w' || key === ' ') {
-    e.preventDefault();
-    setControlState('jump', true);
-  } else if (key === 'arrowdown' || key === 's') {
-    e.preventDefault();
-    setControlState('down', true);
-  } else if (key === 'shift') {
-    e.preventDefault();
-    setControlState('run', true);
-  } else if (key === 'f' || key === 'k') {
-    e.preventDefault();
-    if (!e.repeat) setControlState('ability', true);
-  } else if (key === 'e' || key === 'tab') {
-    e.preventDefault();
-    if (!e.repeat) cycleActiveCharacter(1);
-  } else if (key === 'q') {
-    e.preventDefault();
-    if (!e.repeat) cycleActiveCharacter(-1);
-  } else if (key === 'r') {
-    resetGame();
-    lastTime = 0;
-    return;
+    if (!e.repeat) setControlState(KEY_CONTROLS[key], true);
   }
 });
 
 window.addEventListener('keyup', (e) => {
-  const key = e.key.toLowerCase();
-  if (game.screen === GAME_SCREENS.CHARACTER_SELECT) {
-    return;
-  }
-
-  if (key === 'arrowleft' || key === 'a') {
-    e.preventDefault();
-    setControlState('left', false);
-  } else if (key === 'arrowright' || key === 'd') {
-    e.preventDefault();
-    setControlState('right', false);
-  } else if (key === 'arrowup' || key === 'w' || key === ' ') {
-    e.preventDefault();
-    setControlState('jump', false);
-  } else if (key === 'arrowdown' || key === 's') {
-    e.preventDefault();
-    setControlState('down', false);
-  } else if (key === 'shift') {
-    e.preventDefault();
-    setControlState('run', false);
-  } else if (key === 'f' || key === 'k') {
-    e.preventDefault();
-    setControlState('ability', false);
-  }
+  const control = KEY_CONTROLS[e.key.toLowerCase()];
+  if (control) setControlState(control, false);
 });
 
-let _canvasTouchStartX = null;
-let _canvasTouchStartId = null;
+window.addEventListener('pointerdown', (e) => {
+  if (e.pointerType === 'touch') setInputMode('touch');
+}, { capture: true });
+
+// Telefonata, notifica, cambio app: la partita si ferma e nessun tasto resta premuto
+function pauseIfPlaying() {
+  releaseControls();
+  if (game.screen === GAME_SCREENS.PLAYING) setGameScreen(GAME_SCREENS.PAUSED);
+}
+window.addEventListener('blur', releaseControls);
+document.addEventListener('visibilitychange', () => { if (document.hidden) pauseIfPlaying(); });
+
+let canvasTouch = null;
 
 canvas.addEventListener('pointerdown', (event) => {
+  event.preventDefault();
   if (audio.init) audio.init();
-
-  if (game.screen === GAME_SCREENS.TITLE_SCREEN) {
-    event.preventDefault();
-    setGameScreen(GAME_SCREENS.CHARACTER_SELECT);
-    return;
-  }
-
-  // Tap sul canvas per uscire da pausa / riavviare da gameover-win
-  if (game.screen === GAME_SCREENS.PAUSED) {
-    event.preventDefault();
-    setGameScreen(GAME_SCREENS.PLAYING);
-    return;
-  }
-  if (game.screen === GAME_SCREENS.GAMEOVER || game.screen === GAME_SCREENS.WIN) {
-    event.preventDefault();
-    setGameScreen(GAME_SCREENS.CHARACTER_SELECT);
-    return;
-  }
-
-  if (game.screen === GAME_SCREENS.CHARACTER_SELECT) {
-    event.preventDefault();
-    _canvasTouchStartX  = event.clientX;
-    _canvasTouchStartId = event.pointerId;
-  }
+  canvasTouch = { id: event.pointerId, x: event.clientX, screen: game.screen };
 });
 
-// Tap o swipe sul canvas durante la selezione personaggio
+// Un solo percorso per tutte le schermate: scorri per cambiare eroe, tocca per premere
 canvas.addEventListener('pointerup', (event) => {
-  if (game.screen !== GAME_SCREENS.CHARACTER_SELECT) return;
-  if (_canvasTouchStartId === null || event.pointerId !== _canvasTouchStartId) return;
+  const touch = canvasTouch;
+  canvasTouch = null;
+  if (!touch || touch.id !== event.pointerId || touch.screen !== game.screen) return;
 
-  const dx = event.clientX - _canvasTouchStartX;
-  _canvasTouchStartX  = null;
-  _canvasTouchStartId = null;
-
-  // Swipe: naviga tra i personaggi
-  if (Math.abs(dx) > 50) {
+  if (game.screen === GAME_SCREENS.TITLE_SCREEN) {
+    setGameScreen(GAME_SCREENS.CHARACTER_SELECT);
+    return;
+  }
+  const dx = event.clientX - touch.x;
+  if (game.screen === GAME_SCREENS.CHARACTER_SELECT && Math.abs(dx) > 40) {
     moveCharacterSelection(dx < 0 ? 1 : -1);
     return;
   }
-
-  // Tap: controlla hit-box di selezione e conferma
   const rect = canvas.getBoundingClientRect();
-  const x = (event.clientX - rect.left) * (WIDTH / rect.width);
-  const y = (event.clientY - rect.top) * (HEIGHT / rect.height);
-
-  for (let i = 0; i < characterOptions.length; i++) {
-    const hit = selectionHitBoxes[i];
-    if (hit && x >= hit.x && x <= hit.x + hit.w && y >= hit.y && y <= hit.y + hit.h) {
-      game.selectedOptionIndex = i;
-      return;
-    }
-  }
-
-  const confirm = selectionHitBoxes.confirm;
-  if (confirm && x >= confirm.x && x <= confirm.x + confirm.w && y >= confirm.y && y <= confirm.y + confirm.h) {
-    confirmCharacterSelection();
-  }
+  ui.hit((event.clientX - rect.left) * (WIDTH / rect.width), (event.clientY - rect.top) * (HEIGHT / rect.height))?.action();
 });
 
-Promise.all([loadConfig(), loadSprites(), loadEnemySprites(), loadTerrainData()]).then(async ([loadedConfig]) => {
+function loadFonts() {
+  const wanted = ['800 40px "Baloo 2"', '400 40px "Press Start 2P"'].map((font) => document.fonts.load(font, 'Àè'));
+  return Promise.race([Promise.all(wanted), new Promise((resolve) => setTimeout(resolve, 3000))]).catch(() => null);
+}
+
+Promise.all([loadConfig(), loadSprites(), loadEnemySprites(), loadTerrainData(), loadFonts()]).then(async ([loadedConfig]) => {
   applyConfig(loadedConfig);
   await loadLevelBackgrounds();
   bindTouchControls();
   bindDpad();
   bindPauseButton();
-  bindRestartButton();
   bindSwitchButton();
   resetGame();
+  syncShell();
   requestAnimationFrame(render);
 });
