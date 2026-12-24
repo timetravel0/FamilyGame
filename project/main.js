@@ -741,14 +741,14 @@ function cycleActiveCharacter(direction = 1) {
   game.dashTimer = 0;
   const leader = game.family[0];
   const opt = characterOptions.find((o) => o.key === leader.sprite);
-  spawnText(leader.x, leader.y - 150, (opt?.label || leader.sprite).toUpperCase(), opt?.color || '#fff4d6', 0.95);
+  spawnText(leader.x, leader.y - 340, (opt?.label || leader.sprite).toUpperCase(), opt?.color || '#fff4d6', 0.95);
   if (audio.checkpoint) audio.checkpoint();
 }
 
 function doShockwave(player) {
   const radius = 380;
   game.shockwave = { x: player.x, y: player.y - 70, age: 0, maxAge: 0.45, radius, color: ABILITIES.dad.color };
-  spawnText(player.x, player.y - 150, 'SPINTA!', ABILITIES.dad.color, 0.95);
+  spawnText(player.x, player.y - 340, 'SPINTA!', ABILITIES.dad.color, 0.95);
   for (const enemy of game.enemies) {
     if (enemy.defeated || enemy.section !== game.currentSection) {
       continue;
@@ -760,7 +760,7 @@ function doShockwave(player) {
       enemy.damageDealt = false;
       const kdir = Math.sign(enemy.x - player.x) || 1;
       enemy.vx = kdir * 1000;
-      spawnText(enemy.x, enemy.y - 90, 'STUN', '#bfe7ff', 0.7);
+      spawnText(enemy.x, enemy.y - 300, 'STUN', '#bfe7ff', 0.7);
     }
   }
   if (audio.fall) audio.fall();
@@ -787,7 +787,7 @@ function triggerAbility() {
     player.vx = dir * PLAYER_RUN_MAX_SPEED * DASH_SPEED_MULT;
     game.dashTimer = DASH_DURATION;
     game.abilityCooldown = ABILITIES.teen.cooldown;
-    spawnText(player.x, player.y - 150, 'SCATTO!', ABILITIES.teen.color, 0.9);
+    spawnText(player.x, player.y - 340, 'SCATTO!', ABILITIES.teen.color, 0.9);
     if (audio.jump) audio.jump();
   } else if (key === 'mom') {
     // Doppio salto: solo a mezz aria e non ancora usato
@@ -797,7 +797,7 @@ function triggerAbility() {
       for (const m of game.family) {
         if (m !== player && !m.grounded) m.vy = -JUMP_VELOCITY * 0.85;
       }
-      spawnText(player.x, player.y - 130, 'DOPPIO SALTO!', ABILITIES.mom.color, 0.85);
+      spawnText(player.x, player.y - 340, 'DOPPIO SALTO!', ABILITIES.mom.color, 0.85);
       if (audio.jump) audio.jump();
     }
   }
@@ -871,7 +871,7 @@ function retryFromArea() {
 
 function loseLife(player) {
   game.lives -= 1;
-  spawnText(player.x, player.y - 100, 'OOPS!', palette.heart);
+  spawnText(player.x, player.y - 320, 'OOPS!', palette.heart);
   audio.fall();
   if (game.lives > 0) return false;
   game.gameOverReason = 'lives';
@@ -1425,7 +1425,7 @@ function updateEnemies(dt, player) {
         player.vy = -JUMP_VELOCITY * 0.55;
         player.grounded = false;
         game.score += 2;
-        spawnText(enemy.x, enemy.y - 100, 'KO!', palette.gold1, 0.9);
+        spawnText(enemy.x, enemy.y - 320, 'KO!', palette.gold1, 0.9);
         spawnDeathParticles(enemy.x, enemy.y);
         audio.collectStar();
         continue;
@@ -1461,7 +1461,7 @@ function updateEnemies(dt, player) {
         player.vy = -JUMP_VELOCITY * 0.55;
         player.grounded = false;
         game.score += 2;
-        spawnText(enemy.x, enemy.y - 100, 'KO!', palette.gold1, 0.9);
+        spawnText(enemy.x, enemy.y - 320, 'KO!', palette.gold1, 0.9);
         spawnDeathParticles(enemy.x, enemy.y);
         audio.collectStar();
         return true;
@@ -1804,9 +1804,9 @@ function updateGame(dt) {
       game.comboPulse = 0.22;
       const multiplier = Math.min(game.combo, 5);
       game.score += multiplier;         // ← punteggio con bonus combo
-      spawnText(player.x, player.y - 120, `+${multiplier}`, palette.gold1);
+      spawnText(player.x, player.y - 330, `+${multiplier}`, palette.gold1);
       if (game.combo >= 2) {
-        spawnText(player.x, player.y - 200, `COMBO x${game.combo}!`, palette.gold2);
+        spawnText(player.x, player.y - 430, `COMBO x${game.combo}!`, palette.gold2);
       }
       audio.collectStar();
       const stars = getLevelStars();

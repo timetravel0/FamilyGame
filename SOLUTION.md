@@ -40,10 +40,10 @@ FamilyGame/
 ├── README.md, SOLUTION.md
 ├── package.json              # comandi: dev, build, test, art, deploy
 ├── wrangler.jsonc            # Worker statico "familygame"
-├── art/                      # disegni originali, mai modificati né pubblicati
-├── tools/                    # build.mjs, optimize-art.mjs, serve.mjs
-├── tests/                    # smoke.mjs, layout.mjs, bots.mjs
-├── docs/playtest/REPORT.md   # prove e misure per versione
+├── art/                      # disegni originali, mai modificati; art/scenes/ = fondali derivati
+├── tools/                    # build.mjs, optimize-art.mjs, serve.mjs, scenes/ (fondali)
+├── tests/                    # smoke.mjs, layout.mjs, bots.mjs, screens.mjs (foto)
+├── docs/playtest/            # REPORT.md e BACKGROUNDS.md: prove e misure per versione
 └── project/
     ├── index.html            # pagina del gioco: layout, controlli touch
     ├── main.js               # logica: loop, fisica, schermate
@@ -121,12 +121,10 @@ body::before {
 }
 ```
 
-### Effetti CRT
+### Vignetta
 
-Due `<div>` assoluti sovrapposti al canvas (z-index 5):
-
-- **`#scanlines`**: righe orizzontali semitrasparenti ogni 4px via `repeating-linear-gradient`, `mix-blend-mode: multiply`
-- **`#vignette`**: scurita ai bordi via `box-shadow: inset 0 0 80px rgba(0,0,0,.4)`
+**`#vignette`**, sopra il canvas: scurisce appena i bordi. Le righe da vecchio televisore sono state tolte
+nella v1.10.0 perché rigavano i fondali dipinti.
 
 ### Layout Responsivo
 
@@ -430,11 +428,32 @@ massima in aria e a terra, gravità 4200, salto 2200, coyote time 0,08 s, jump b
 - Game over: `retryFromArea` riparte dall'inizio dell'area con le stelle già prese.
 - `enemyPace` ed `enemyWindup`, per livello, regolano velocità e preavviso dei nemici.
 
+### Misure e inquadratura
+
+Tre unità, uguali in tutte le aree (`level-data.js`):
+
+| Unità | Rapporto | Chi la usa |
+|---|---|---|
+| disegno | larghezza 1536 | terreno e buche; y = 0 è l'inizio della riga in `art/level*.png`, sopra è negativa |
+| mondo | disegno × 1050/341 (`WORLD_SCALE`) | fisica, stelle, nemici |
+| schermo | disegno × 1,75 (`VIEW_SCALE`) | canvas; i fondali hanno un pixel per pixel |
+
+`toScreenX/Y` in `main.js` passano dal mondo allo schermo: per cambiare zoom non serve toccare la fisica,
+ma le scene vanno rigenerate alla nuova misura. Si vede il 40% di ogni area.
+`ground` in `config.json` è la y del suolo all'ingresso: allinea tutte le aree alla stessa altezza.
+
+### Fondali
+
+Due immagini per area in `assets/levels/`: `sky-L-A.webp`, dietro, scorre a un quarto (`PARALLAX`);
+`level-L-A.webp`, 2688×1036 con il cielo trasparente. Le disegna `paintArea`, unico punto con lo smoothing acceso.
+Come nascono: `tools/scenes/README.md`; cosa è originale e cosa no: `art/README.md`.
+Tra un'area e l'altra `dissolveFromHere` sfuma l'ultima inquadratura.
+
 ### Terreno
 
-Per ogni area: una linea spezzata di punti `{x, y}` in pixel del disegno (larghezza 1536) e i tratti
-solidi `solidSpans`. Le aree hanno altezze diverse, quindi ognuna ha la sua scala: `1050 / altezza`
-(`sectionScale`). Stelle e nemici usano invece le coordinate del mondo.
+Per ogni area: una linea spezzata di punti `{x, y}` in unità del disegno e i tratti solidi `solidSpans`.
+Segue ciò che è dipinto: ponte, muretti, gradini. Se si sposta un gradino in `compose.py` va spostato anche in
+`terrain.json`. I salvataggi dell'editor hanno una `version`: `migrateTerrain` converte i precedenti alla 4.
 
 ### Sprite e animazioni
 

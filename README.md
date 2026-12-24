@@ -38,7 +38,8 @@ dell'editor in SQLite c'è il server facoltativo: vedi `project/SERVER-README.md
 | `npm run test:all` | in più: testi sovrapposti su 9 formati, difficoltà misurata con 500 partite |
 | `npm run build` | prepara `dist/`, esattamente ciò che va online |
 | `npm run preview` | prova `dist/` nel runtime di Cloudflare, sul proprio computer |
-| `npm run art` | rigenera gli asset leggeri dagli originali in `art/` |
+| `npm run art` | rigenera gli asset leggeri da `art/` (fondali: vedi `tools/scenes/README.md`) |
+| `node tests/screens.mjs dist foto` | dopo la build, fotografa le 7 aree |
 
 ## Pubblicare su Cloudflare
 
@@ -60,9 +61,9 @@ Il numero sta in tre punti: `project/version.js` (il badge nel gioco), `package.
 
 ## Dove sono le cose
 
-- `project/` il gioco e l'editor · `art/` i disegni originali, mai pubblicati
+- `project/` il gioco e l'editor · `art/` i disegni originali e i fondali derivati, mai pubblicati così come sono
 - `project/assets/config.json` velocità, vite, stelle, nemici · `terrain.json` il terreno
-- `docs/playtest/REPORT.md` prove, misure e residui di ogni versione
+- `docs/playtest/` prove, misure e residui: `REPORT.md` fino alla v1.7, `BACKGROUNDS.md` per i fondali
 - `SOLUTION.md` come funziona dentro
 
 I font Press Start 2P e Baloo 2 sono inclusi con licenza OFL.

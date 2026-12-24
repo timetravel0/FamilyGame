@@ -19,7 +19,7 @@ SKY_W, SKY_H = 385, 205
 # riga nel disegno, suolo all'ingresso, chiome tagliate in alto
 # (da, a, altezza della cupola, eventuale x da cui pescare i ciuffi)
 AREAS = {
-    '1-1': dict(file='level.png', y=0, h=341, ground=298, trees=[(94, 284, 88)], horizon=214),
+    '1-1': dict(file='level.png', y=0, h=341, ground=298, trees=[(94, 284, 88)], horizon=222),
     '1-2': dict(file='level.png', y=341, h=341, ground=284, trees=[(40, 266, 92), (1494, 1620, 52, 1468)], horizon=212),
     '1-3': dict(file='level.png', y=682, h=342, ground=293, trees=[(18, 221, 88)], horizon=214),
     '2-1': dict(file='level2.png', y=0, h=288, ground=265, trees=[(-20, 268, 96)], horizon=188),

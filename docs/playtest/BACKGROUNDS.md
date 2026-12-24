@@ -126,3 +126,60 @@ Il bot ora giudica una stella «alta» rispetto al suolo sotto di lei, non a una
 all'ingresso, non in quel punto: la dissolvenza lo copre.
 
 ![Dall'area 1 alla 2](bg-m4.webp)
+
+## M5: gate finale giocato (v1.12.0), su `dist/`
+
+| | M0 (v1.7.0) | v1.12.0 |
+|---|---|---|
+| Ingrandimento effettivo sul canvas | 3,07–4,49× | **1,0×** |
+| Mondo visibile in larghezza | 15,7–22,9% | **40,2%** in tutte le aree |
+| Primo fotogramma, 10 Mbit/s 60 ms | 1,19 s, 0,84 MB | 1,64 s, **1,06 MB** (limite 2) |
+| Titolo + livello 1 | 1,49 MB | **1,88 MB** |
+| Sito intero | 2,08 MB | **3,04 MB** (limite 5) |
+| File più pesante | 0,39 MB | 0,39 MB (limite 0,5) |
+| Fotogramma mediano / 95° percentile | 16,7 / 17,6 ms | 16,7 / 18,7 ms (60 fps) |
+| Bambino / distratto / cieco / corre | 100 / 88 / 99 / 100% | 100 / 88 / 95 / 100% |
+| Mai salto | 0% | 0% |
+| Testi sovrapposti o tagliati | 0 su 99 | 0 su 99 |
+| Errori in console | 0 | 0 |
+
+Il peso è cresciuto, dentro i limiti: è il prezzo dei fondali nuovi. Il bot cieco perde 4 punti (soglia 90%):
+il ponte e i gradini cambiano dove atterra chi salta a caso.
+
+**Giocato** da cima a fondo, entrambi i livelli, fino alla vittoria: tutti e cinque gli eroi col tocco a 390×844,
+papà e Famiglia con la tastiera a 1280×800. Giocava uno script con tasti e tocchi veri, non una persona.
+**WebKit** (motore di Safari), 390×844: titolo, selezione e inizio partita, nessun errore.
+`npm run test:all` verde, `wrangler deploy --dry-run` pulito. Niente pubblicato.
+
+Rifiniti in questo passaggio: `+1` e `COMBO` appaiono sopra la testa e non più sul petto; bordo dei monti nell'area 1-1.
+
+![Telefono, primo punto](bg-m5-a.webp)
+![Telefono, secondo punto](bg-m5-b.webp)
+![Computer](bg-m5-computer.webp)
+
+### Residui
+
+1. **iPhone vero:** fluidità e memoria non si misurano qui. Le scene sono più grandi: se scatta, si vede nei primi
+   secondi di ogni area.
+2. **Personaggi più piccoli:** papà passa da 85 a 61 px di altezza su iPhone. È il prezzo per vedere il 40% del mondo.
+3. **Molto cielo** in verticale: le righe dipinte sono basse, sopra c'è cielo aggiunto.
+4. **Monete, cuore e una stella dipinti** nei fondali non si raccolgono: erano già così negli originali.
+5. **Cartello «RAGAZZINI BULLI»** attaccato allo sprite di quel nemico quando sta fermo, a volte allo specchio.
+   È nell'arte originale dei personaggi e c'era già: fuori da questo pass, ma ora si nota di più.
+6. **Foglie, tegole e pietre** da vicino sono interpretate dal modello AI, non dipinte a mano.
+7. Le bande di roccia sotto il suolo e le cime degli alberi sono aggiunte: vedi `art/README.md`.
+
+### Due minuti su iPhone
+
+In ogni area: niente quadretti, piedi sulla pietra, nessuno scatto entrando.
+
+1. **Titolo:** badge `v1.12.0`, campanile e cielo netti dietro la famiglia.
+2. **1-1:** il cartello «A casa è dove siamo insieme» si legge. Sali i gradini e attraversa il ponte: i piedi seguono l'arco?
+3. **Passaggio alla 1-2:** il paesaggio sfuma, le barre restano ferme.
+4. **1-2:** la buca si vede in tempo? Dopo la buca sali i due gruppi di gradini fino all'arco.
+5. **1-3:** bandiera e monti lontani; correndo, i monti scorrono più piano.
+6. **2-1:** la casa: tegole e tende a righe nitide.
+7. **2-2:** auto e sbarra; il marciapiede scende sulla strada e risale.
+8. **2-3:** sali la scala e cammina sul muro, sotto le stelle.
+9. **2-4:** cancello e strada, fino al traguardo.
+10. **Un bambino:** trova il suo eroe a colpo d'occhio, ora che è più piccolo?
