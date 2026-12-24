@@ -199,3 +199,49 @@ Safari può cancellare i dati di un sito non visitato da 7 giorni: per questo c'
 - `README.md` alla radice; `SOLUTION.md` aggiornata a come funziona ora.
 
 **Non fatto, per scelta:** nessun Worker creato, niente pubblicato.
+
+## M7 — Gate finale (v1.7.0), su `dist/`
+
+| | M0 | v1.7.0 |
+|---|---|---|
+| Trasferiti al primo fotogramma | 9,16 MB | **0,84 MB** |
+| Titolo + livello 1 | 9,17 MB | **1,49 MB** |
+| Richieste (titolo + livello 1) | 130 | **22** |
+| Primo fotogramma, 10 Mbit/s | 8,06 s | **1,13 s** |
+| Bambino simulato finisce il livello 1 | 20% | **100%** |
+| Distratto / cieco / corre | 12 / 10 / 27% | **88 / 99 / 100%** |
+| Mai un salto | 0% | **0%** |
+| Errori in console, gioco / editor | 2 / 3 tipi | **0 / 0** |
+| Combinazioni con testi sovrapposti o tagliati | presenti ovunque | **0 su 99** |
+
+Primo fotogramma e peso sono leggermente sopra i valori di M4 (1,01 s e 0,82 MB) per i moduli aggiunti in M5.
+
+**Giocato**
+- Tocco, 390×844: titolo, ognuno dei cinque eroi finisce il livello 1 ed entra nel 2; Famiglia fino alla vittoria;
+  game over nella buca, `RIPROVA DALL'AREA 2`, stelle conservate; editor aperto, modificato, ricaricato, esportato, importato.
+- Tastiera, 1280×800: partita intera fino alla vittoria in 44 s, nuova partita con Invio; le quattro abilità una per una.
+- **WebKit** (motore di Safari) con profili iPhone 14, iPhone SE e iPhone 14 orizzontale: titolo, selezione, gioco,
+  editor; nessun errore, nessuna sovrapposizione.
+
+![WebKit](m7-webkit.webp)
+
+### Cosa resta da dimostrare o decidere
+
+1. **iPhone vero**: fluidità, audio, gesti di sistema vicino ai bordi, area sicura. In questo ambiente WebKit
+   gira senza scheda grafica (10 fps, come la build originale): la fluidità non è misurabile qui.
+2. **Un bambino vero**: i bot sono un'approssimazione.
+3. **Livello 2 facile**: nessuna buca, un nemico per area. Lo finisce anche chi non salta mai.
+4. **Alone bianco** attorno agli sprite: è nello scontorno originale, non toccato.
+5. **iPhone SE orizzontale**: testo minimo 8 px.
+6. **Aspetti decisi qui e reversibili** in `config.json`: velocità, 5 vite, posizioni di stelle e nemici.
+
+### Prova di due minuti su iPhone
+
+1. Apri l'indirizzo in Safari: il titolo dipinto appare entro un paio di secondi, badge `v1.7.0`.
+2. Tocca, scegli Lollo con ▶, premi GIOCA: niente è tagliato o coperto.
+3. Tieni ▶ e premi SALTA con l'altro pollice: rispondono insieme? Si sente il suono (levetta del silenzioso su)?
+4. Buca dell'area 2: cadi apposta. Riparti prima del bordo, lampeggiando?
+5. Finisci il livello 1. Il movimento è fluido o scatta?
+6. Durante il gioco vai alla schermata Home e torna: deve essere in pausa.
+7. Ruota in orizzontale: controlli ai lati, gioco al centro.
+8. Aggiungi alla schermata Home e aprilo da lì: icona di Lollo, nessuna barra di Safari.
