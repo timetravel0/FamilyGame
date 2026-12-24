@@ -1,16 +1,11 @@
 {
+  // Sito statico su Cloudflare Workers: nessun codice lato server, solo i file di dist/.
   "$schema": "node_modules/wrangler/config-schema.json",
-  // Famiglia in Avventura as a free static site on Cloudflare Workers.
-  // No Worker code, no database: the game runs entirely in the browser and
-  // the editor persists to localStorage. Public on purpose, no Access:
-  // the children open the link and play.
   "name": "familygame",
   "compatibility_date": "2026-12-01",
   "assets": {
-    "directory": "./project",
-    "not_found_handling": "none"
-  },
-  "workers_dev": true,
-  "preview_urls": true,
-  "send_metrics": false
+    "directory": "./dist",
+    "html_handling": "auto-trailing-slash",
+    "not_found_handling": "404-page"
+  }
 }
