@@ -3,7 +3,7 @@ import { assetUrl, drawFrame, loadFrames, loadImage, loadStrip, migrateOverrides
 import { createUi } from './ui.js';
 import { load } from './storage.js';
 import { VERSION } from './version.js';
-import { SOURCE_WIDTH, buildLevels, sectionScale, sectionWidth } from './level-data.js';
+import { BAND_Y, GROUND_MARGIN, SCENE_HEIGHT, SOURCE_WIDTH, VIEW_SCALE, WORLD_SCALE, buildLevels, isScene, sceneBottom, sceneTop, sectionScale, sectionWidth } from './level-data.js';
 
 const WIDTH = 1080;
 const HEIGHT = 1440;
@@ -15,6 +15,14 @@ const ui = createUi(ctx);
 // Il mondo si vede tra le due barre dell'interfaccia
 const HUD_TOP = 188;
 const HUD_BOTTOM = 1222;
+
+// Il mondo resta nelle sue unità (fisica, salti, nemici); l'inquadratura decide quanto se ne vede.
+const ZOOM = VIEW_SCALE / WORLD_SCALE;
+const VIEW_WIDTH = WIDTH / ZOOM;
+const PARALLAX = 0.25;   // il cielo scorre a un quarto del fondale
+const view = { x: 0, y: 0 };
+const toScreenX = (x) => x * ZOOM - view.x;
+const toScreenY = (y) => y * ZOOM - view.y;
 
 const palette = {
   hudLine: '#f39b19',
@@ -39,9 +47,9 @@ const stars = Array.from({ length: 34 }, (_, i) => ({
   s: (i % 3) + 1
 }));
 
-const LEVEL_BAND_Y = 180;
+const LEVEL_BAND_Y = BAND_Y;
 const LEVEL_EDGE_SOLID_GRACE = 220;
-const FOLLOW_GAP = 92;   // distanza tra i membri della famiglia in fila
+const FOLLOW_GAP = 112;  // distanza tra i membri della famiglia in fila
 const LEDGE_GRAB = 130;  // salto arrivato un po' corto: ci si aggrappa comunque
 const RUN_UP = 420;      // spazio per la rincorsa davanti a un punto di ripartenza
 let LEVEL_SEGMENTS = [];
@@ -121,7 +129,7 @@ const ENEMY_TYPES = [
     key: 'banditi',
     label: 'Banditi',
     sprite: 'banditi',
-    scale: 1.34,
+    scale: 1.68,
     bob: 2.0,
     speed: 330,
     aggroRange: 900,
@@ -136,7 +144,7 @@ const ENEMY_TYPES = [
     key: 'uomini_in_giacca',
     label: 'Uomini in Giacca',
     sprite: 'uomini_in_giacca',
-    scale: 1.45,
+    scale: 1.81,
     bob: 1.8,
     speed: 280,
     aggroRange: 840,
@@ -151,7 +159,7 @@ const ENEMY_TYPES = [
     key: 'ragazzini_bulli',
     label: 'Ragazzini Bulli',
     sprite: 'ragazzini_bulli',
-    scale: 1.28,
+    scale: 1.6,
     bob: 2.2,
     speed: 360,
     aggroRange: 780,
@@ -165,6 +173,7 @@ const ENEMY_TYPES = [
 ];
 
 const levelBackgrounds = new Map();
+const levelSkies = new Map();
 let logoImage = null;
 
 let lastTime = 0;
@@ -250,7 +259,7 @@ let JUMP_FORWARD_BOOST = 220;
 let COYOTE_TIME = 0.08;
 let JUMP_BUFFER_TIME = 0.12;
 let FALL_RESET_Y_OFFSET = 260;
-let FALL_RESET_Y = HEIGHT + 260; // Default, updated in applyConfig
+let FALL_RESET_Y = HEIGHT + 260; // dipende dall'area, vedi applySectionLayout
 let SECTION_START_X = 220;
 let SECTION_END_X_OFFSET = 180;
 let SECTION_END_X = 0; // dipende dall'area
@@ -310,7 +319,6 @@ function applyConfig(loadedConfig) {
   COYOTE_TIME = Number(config.physics.player.coyoteTime) || DEFAULT_CONFIG.physics.player.coyoteTime;
   JUMP_BUFFER_TIME = Number(config.physics.player.jumpBufferTime) || DEFAULT_CONFIG.physics.player.jumpBufferTime;
   FALL_RESET_Y_OFFSET = Number(config.physics.player.fallResetYOffset) || DEFAULT_CONFIG.physics.player.fallResetYOffset;
-  FALL_RESET_Y = HEIGHT + FALL_RESET_Y_OFFSET;
 
   // Applica fisica follower
   FOLLOWER_DRAG = Number(config.physics.follower.drag) || DEFAULT_CONFIG.physics.follower.drag;
@@ -547,6 +555,10 @@ async function loadLevelStrip(levelIndex, section) {
   if (!level?.stripPaths[section]) return;
   const strips = levelBackgrounds.get(level.id) || [];
   levelBackgrounds.set(level.id, strips);
+  const skies = levelSkies.get(level.id) || [];
+  levelSkies.set(level.id, skies);
+  // Prima il cielo: quando c'è la scena l'area è completa
+  if (level.farPaths[section]) skies[section] ||= await loadImage(level.farPaths[section]);
   strips[section] ||= await loadStrip(level.id, section, level.stripPaths[section], migrateOverrides(spriteEdits));
 }
 
@@ -659,6 +671,9 @@ function applySectionLayout(section) {
   const level = getCurrentLevelDefinition();
   LEVEL_SECTION_WIDTH = sectionWidth(level, section);
   SECTION_END_X = LEVEL_SECTION_WIDTH - SECTION_END_X_OFFSET;
+  const bottom = LEVEL_BAND_Y + sceneBottom(level.segments[section]) * WORLD_SCALE;
+  FALL_RESET_Y = bottom + 195 + FALL_RESET_Y_OFFSET;
+  view.y = bottom * ZOOM - HUD_BOTTOM;
 }
 
 function seedEnemies() {
@@ -694,7 +709,8 @@ function seedEnemies() {
 }
 
 function updateCamera() {
-  game.cameraX = clamp(game.family[0].x - WIDTH * 0.34, 0, Math.max(0, LEVEL_SECTION_WIDTH - WIDTH));
+  game.cameraX = clamp(game.family[0].x - VIEW_WIDTH * 0.34, 0, Math.max(0, LEVEL_SECTION_WIDTH - VIEW_WIDTH));
+  view.x = Math.round(game.cameraX * ZOOM);
 }
 
 function getActiveFormation() {
@@ -886,7 +902,7 @@ function advanceToNextLevel() {
   }
   loadLevelState(game.currentLevelIndex + 1);
   game.lives = Math.max(game.lives, START_LIVES); // livello nuovo, cuori pieni
-  spawnText(game.cameraX + WIDTH / 2, HEIGHT / 2, 'NUOVO LIVELLO!', palette.energy, 1.1);
+  spawnText(game.cameraX + VIEW_WIDTH / 2, HEIGHT / 2, 'NUOVO LIVELLO!', palette.energy, 1.1);
 }
 
 function setGameScreen(newScreen) {
@@ -961,41 +977,51 @@ function moveCharacterSelection(direction) {
   game.selectedOptionIndex = (game.selectedOptionIndex + direction + count) % count;
 }
 
-// Fondale dipinto del livello 1, usato anche da titolo e selezione: un solo linguaggio visivo.
-function drawPaintedBackdrop(sourceX, scale, y = 0) {
-  const image = levelBackgrounds.get(levelDefinitions[0]?.id)?.[0];
-  ctx.fillStyle = '#5a2d58';
+// Dipinge un'area: cielo lontano, poi la scena. Le uniche immagini disegnate con lo smoothing.
+//   camera  pixel del disegno a sinistra dell'inquadratura
+//   k       pixel di canvas per pixel del disegno
+//   groundY dove cade sullo schermo il suolo d'ingresso dell'area
+function paintArea(level, section, camera, k, groundY) {
+  const segment = level.segments[section];
+  const scene = levelBackgrounds.get(level.id)?.[section];
+  const far = levelSkies.get(level.id)?.[section];
+  const y0 = groundY - segment.ground * k;            // riga 0 del disegno originale
+  const top = y0 + sceneTop(segment) * k;
+  const x = Math.round(-camera * k);
+  ctx.save();
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+  const sky = ctx.createLinearGradient(0, top, 0, y0 + segment.ground * k);
+  [[0, '#4b2a5e'], [0.45, '#8f3f70'], [0.8, '#e8743f'], [1, '#1d1218']].forEach(([at, color]) => sky.addColorStop(at, color));
+  ctx.fillStyle = sky;
   ctx.fillRect(0, 0, WIDTH, HEIGHT);
-  if (!image?.naturalWidth) {
-    return;
-  }
-  // Salta i 2 pixel di cornice in alto e in basso della striscia
-  const sh = image.naturalHeight - 4;
-  ctx.drawImage(image, sourceX, 2, WIDTH / scale, sh, 0, y, WIDTH, sh * scale);
+  if (far) ctx.drawImage(far, Math.round(x * PARALLAX), top, far.width * k / VIEW_SCALE, far.height * k / VIEW_SCALE);
+  if (scene && isScene(scene)) ctx.drawImage(scene, x, top, SOURCE_WIDTH * k, SCENE_HEIGHT * k);
+  else if (scene) ctx.drawImage(scene, x, y0, SOURCE_WIDTH * k, segment.sh * k); // riga ridisegnata con l'editor
+  ctx.restore();
 }
 
-function drawSpriteMember(member, t, cameraX = 0, spriteAtlas = sprites) {
+function drawSpriteMember(member, spriteAtlas = sprites) {
   const sprite = spriteAtlas[member.sprite];
-  const scale = member.scale;
+  const scale = member.scale * ZOOM;
   const frameImage = getSpriteFrame(sprite, member);
   if (!frameImage) {
     return;
   }
   const sourceWidth = frameImage.width;
   const sourceHeight = frameImage.height;
-  const drawX = Math.round(member.x - cameraX - sourceWidth * scale * 0.5);
-  const drawY = Math.round(member.y - sourceHeight * scale);
-
-  drawFrame(ctx, frameImage, drawX, drawY, sourceWidth * scale, sourceHeight * scale);
+  const w = Math.round(sourceWidth * scale);
+  const h = Math.round(sourceHeight * scale);
+  drawFrame(ctx, frameImage, Math.round(toScreenX(member.x) - w / 2), Math.round(toScreenY(member.y)) - h, w, h);
 }
 
-function drawParty(t, cameraX = 0) {
+function drawParty(t) {
   // Lampeggia finché non può essere colpito di nuovo
   const blink = game.enemyHitCooldown > 0 && Math.floor(t / 90) % 2 === 0;
   ctx.globalAlpha = blink ? 0.35 : 1;
   // Chi guida si disegna per ultimo, davanti a tutti
   for (let i = game.family.length - 1; i >= 0; i--) {
-    drawSpriteMember(game.family[i], t, cameraX);
+    drawSpriteMember(game.family[i]);
   }
   ctx.globalAlpha = 1;
   // Indicatore sul personaggio controllato (solo in modalità famiglia)
@@ -1004,8 +1030,8 @@ function drawParty(t, cameraX = 0) {
     const opt = characterOptions.find((o) => o.key === leader.sprite);
     const color = opt?.color || '#ffd23f';
     const bob = Math.sin(t * 0.006) * 6;
-    const x = leader.x - cameraX;
-    const y = leader.y - leader.scale * 150 - 36 + bob;
+    const x = toScreenX(leader.x);
+    const y = toScreenY(leader.y - leader.scale * 150) - 30 + bob;
     ctx.save();
     ctx.fillStyle = color;
     ctx.strokeStyle = '#020816';
@@ -1021,35 +1047,37 @@ function drawParty(t, cameraX = 0) {
   }
 }
 
-function drawShockwave(cameraX = 0) {
+function drawShockwave() {
   const sw = game.shockwave;
   if (!sw) {
     return;
   }
   const progress = sw.age / sw.maxAge;
-  const r = sw.radius * progress;
+  const r = sw.radius * progress * ZOOM;
+  const x = toScreenX(sw.x);
+  const y = toScreenY(sw.y);
   ctx.save();
   ctx.globalAlpha = Math.max(0, 1 - progress);
   ctx.strokeStyle = sw.color;
   ctx.lineWidth = 10;
   ctx.beginPath();
-  ctx.arc(sw.x - cameraX, sw.y, r, 0, Math.PI * 2);
+  ctx.arc(x, y, r, 0, Math.PI * 2);
   ctx.stroke();
   ctx.lineWidth = 4;
   ctx.strokeStyle = '#ffffff';
   ctx.globalAlpha = Math.max(0, 0.8 - progress);
   ctx.beginPath();
-  ctx.arc(sw.x - cameraX, sw.y, r * 0.7, 0, Math.PI * 2);
+  ctx.arc(x, y, r * 0.7, 0, Math.PI * 2);
   ctx.stroke();
   ctx.restore();
 }
 
-function drawCollectible(item, t, cameraX = 0) {
+function drawCollectible(item, t) {
   if (item.taken) {
     return;
   }
   const bob = Math.sin(t * 0.004 + item.x * 0.01) * 6;
-  ui.icon('star', Math.round(item.x - cameraX - 27), Math.round(item.y + bob - 27), 54);
+  ui.icon('star', Math.round(toScreenX(item.x) - 23), Math.round(toScreenY(item.y) + bob - 23), 45);
 }
 
 function drawBar(x, y, w, h, ratio, fill, empty = '#14344d') {
@@ -1184,7 +1212,7 @@ const TITLE_CAST = [
 
 function drawTitleScreen(t) {
   const touch = game.inputMode === 'touch';
-  drawPaintedBackdrop(472, 3.7);
+  paintArea(levelDefinitions[0], 0, 410, 2.3, 1112);
 
   // La famiglia sul selciato: ogni tanto qualcuno salta di gioia
   const ground = 1112;
@@ -1226,7 +1254,7 @@ function drawTitleScreen(t) {
 }
 
 function drawCharacterSelection() {
-  drawPaintedBackdrop(40, 3.7);
+  paintArea(levelDefinitions[0], 0, 20, 2.3, 1180);
   pixelRect(0, 1240, WIDTH, HEIGHT - 1240, '#020816');
   pixelRect(0, 0, WIDTH, HEIGHT, 'rgba(1, 6, 16, 0.3)');
 
@@ -1277,12 +1305,12 @@ function drawSparkles(t) {
   }
 }
 
-function drawCollectibleLayer(t, cameraX = 0) {
+function drawCollectibleLayer(t) {
   for (const item of game.collectibles) {
     if (item.section !== game.currentSection) {
       continue;
     }
-    drawCollectible(item, t, cameraX);
+    drawCollectible(item, t);
   }
 }
 
@@ -1318,7 +1346,7 @@ function updateParticles(dt) {
   game.particles = game.particles.filter((p) => p.life > 0);
 }
 
-function drawParticles(cameraX = 0) {
+function drawParticles() {
   ctx.save();
   for (const p of game.particles) {
     const alpha = p.life / p.maxLife;
@@ -1326,32 +1354,32 @@ function drawParticles(cameraX = 0) {
     if (p.type === 'pixel') {
       ctx.fillStyle = p.color;
       const s = Math.round(p.size * (0.4 + alpha * 0.6));
-      ctx.fillRect(Math.round(p.x - cameraX - s / 2), Math.round(p.y - s / 2), s, s);
+      ctx.fillRect(Math.round(toScreenX(p.x) - s / 2), Math.round(toScreenY(p.y) - s / 2), s, s);
     } else {
-      floatText(p.text, p.x - cameraX, p.y, p.color, p.scale);
+      floatText(p.text, toScreenX(p.x), toScreenY(p.y), p.color, p.scale);
     }
   }
   ctx.globalAlpha = 1;
   ctx.restore();
 }
 
-function drawEnemy(enemy, cameraX = 0) {
+function drawEnemy(enemy) {
   if (enemy.defeated || enemy.section !== game.currentSection) {
     return;
   }
-  drawSpriteMember(enemy, 0, cameraX, enemySprites);
+  drawSpriteMember(enemy, enemySprites);
 }
 
-function drawEnemies(cameraX = 0) {
+function drawEnemies() {
   for (const enemy of game.enemies) {
     if (enemy.defeated) {
       continue;
     }
-    drawEnemy(enemy, cameraX);
-    if (enemy.stunTimer > 0) {
+    drawEnemy(enemy);
+    if (enemy.stunTimer > 0 && enemy.section === game.currentSection) {
       const t = performance.now();
-      const cx = enemy.x - cameraX;
-      const cy = enemy.y - Math.max(118, (enemy.scale || 1) * 132) - 18;
+      const cx = toScreenX(enemy.x);
+      const cy = toScreenY(enemy.y - (enemy.scale || 1) * 150) - 12;
       for (let i = 0; i < 3; i++) {
         const a = t * 0.006 + (i * Math.PI * 2) / 3;
         ui.icon('star', cx + Math.cos(a) * 30 - 9, cy + Math.sin(a) * 10 - 9, 18, '#bfe7ff');
@@ -1515,26 +1543,18 @@ function updateEnemies(dt, player) {
   }
 }
 
-function drawWorld(cameraX, t) {
+function drawWorld(t) {
+  // Finché l'area non è arrivata si vede la prima, già in memoria dal titolo
   const level = getCurrentLevelDefinition();
-  const stripImage = levelBackgrounds.get(level.id)?.[game.currentSection];
-  if (stripImage) {
-    ctx.drawImage(
-      stripImage,
-      -cameraX,
-      LEVEL_BAND_Y,
-      LEVEL_SECTION_WIDTH,
-      getCurrentLevelDefinition().bandHeight
-    );
-  } else {
-    drawPaintedBackdrop(0, 3.08, LEVEL_BAND_Y);
-  }
+  const ready = levelBackgrounds.get(level.id)?.[game.currentSection];
+  const section = ready ? game.currentSection : 0;
+  paintArea(ready ? level : levelDefinitions[0], section, view.x / VIEW_SCALE, VIEW_SCALE, HUD_BOTTOM - GROUND_MARGIN * VIEW_SCALE);
 
-  drawCollectibleLayer(t, cameraX);
-  drawParty(t, cameraX);
-  drawEnemies(cameraX);
-  drawShockwave(cameraX);
-  drawParticles(cameraX);
+  drawCollectibleLayer(t);
+  drawParty(t);
+  drawEnemies();
+  drawShockwave();
+  drawParticles();
 }
 
 function updateGame(dt) {
@@ -1671,7 +1691,7 @@ function updateGame(dt) {
       inBackground(loadLevelArt(game.currentLevelIndex + 1));
       showMessage(`Area ${game.currentSection + 1} di ${LEVEL_SEGMENTS.length}`);
       game.transition = { progress: 0, duration: 0.55, offscreen };
-      spawnText(game.cameraX + WIDTH / 2, HEIGHT / 2, 'AVANTI!', palette.energy, 1.2);
+      spawnText(game.cameraX + VIEW_WIDTH / 2, HEIGHT / 2, 'AVANTI!', palette.energy, 1.2);
       return;
     }
     advanceToNextLevel();
@@ -1859,7 +1879,7 @@ function renderScene(t) {
     const offset = Math.round(WIDTH * eased);
     ctx.save();
     ctx.translate(WIDTH - offset, 0);
-    drawWorld(game.cameraX, t);
+    drawWorld(t);
     drawSparkles(t);
     drawBottomPanels();
     drawHUD();
@@ -1881,7 +1901,7 @@ function renderScene(t) {
       break;
 
     case GAME_SCREENS.PLAYING:
-      drawWorld(game.cameraX, t);
+      drawWorld(t);
       drawSparkles(t);
       drawBottomPanels();
       drawHUD();
@@ -1892,7 +1912,7 @@ function renderScene(t) {
       break;
 
     case GAME_SCREENS.PAUSED:
-      drawWorld(game.cameraX, t);
+      drawWorld(t);
       drawSparkles(t);
       drawBottomPanels();
       drawHUD();
@@ -1900,14 +1920,14 @@ function renderScene(t) {
       break;
 
     case GAME_SCREENS.GAMEOVER:
-      drawWorld(game.cameraX, t);
+      drawWorld(t);
       drawBottomPanels();
       drawHUD();
       drawGameOverOverlay();
       break;
 
     case GAME_SCREENS.WIN:
-      drawWorld(game.cameraX, t);
+      drawWorld(t);
       drawBottomPanels();
       drawHUD();
       drawWinOverlay();

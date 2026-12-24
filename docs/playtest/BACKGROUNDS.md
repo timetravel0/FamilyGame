@@ -32,3 +32,28 @@ Peso: 1,49 MB fino al livello 1, 2,08 MB il sito. 60 fps su Chromium. Partita in
 Ogni area ha una scala diversa: il lampione del livello 2 è più grande di quello del livello 1.
 
 ![Le 7 aree, due punti ciascuna](bg-m0.webp)
+
+## M1: resa immediata (v1.8.0)
+
+- Lo smoothing vale solo per i fondali. Personaggi, stelle e testi restano a pixel netti.
+- Una sola scala per tutte le aree: 1,75 pixel di canvas per pixel del disegno (prima da 3,07 a 4,49).
+  **Mondo visibile: 40,2% ovunque** (prima 15,7–22,9%).
+- La fisica non è stata riscritta: il mondo tiene le sue unità e cambia solo l'inquadratura, quindi salti,
+  velocità e buca del livello 1 sono identici. Le aree del livello 2, che erano più larghe, ora misurano
+  quanto quelle del livello 1; stelle e nemici sono stati riportati negli stessi punti del disegno.
+- Personaggi, nemici e raggio di raccolta ingranditi del 25% nel mondo: papà è alto 61 px su iPhone (prima 85),
+  disegnato quasi 1:1 rispetto al suo sprite.
+- Le modifiche salvate con l'editor vengono convertite alla scala nuova.
+
+| Bot, 100 partite | M0 | M1 |
+|---|---|---|
+| bambino / distratto / cieco / corre | 100 / 88 / 99 / 100% | 100 / 88 / 99 / 100% |
+| mai salto | 0% | 0% |
+
+Partite vere vinte: tocco (papà, Famiglia), tastiera (Famiglia).
+
+**Giudizio a occhio:** si vede finalmente dove si va e la grana è sparita, ma è «morbido ma vuoto»:
+sopra la riga dipinta c'è solo una sfumatura, gli alberi finiscono con un taglio dritto, sotto il suolo c'è
+una fascia scura. Non basta: servono M2 e M3.
+
+![Prima e dopo, stessi punti](bg-m1.webp)

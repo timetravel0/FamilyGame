@@ -1,5 +1,5 @@
-import { assetUrl, drawFrame, loadAtlas, loadImage, migrateOverrides } from './assets.js';
-import { BAND_HEIGHT, migrateTerrain, SOURCE_WIDTH as SOURCE_SECTION_WIDTH, sectionScale, sectionWidth } from './level-data.js';
+import { drawFrame, assetUrl, loadAtlas, loadImage, loadStrip, migrateOverrides } from './assets.js';
+import { BAND_Y, isScene, migrateTerrain, SCENE_HEIGHT, sceneTop, SOURCE_WIDTH as SOURCE_SECTION_WIDTH, sectionWidth, WORLD_SCALE } from './level-data.js';
 import { clear, FILE_FORMAT, load, save, storageMode } from './storage.js';
 import { VERSION } from './version.js';
 
@@ -8,6 +8,7 @@ let LEVEL_CONFIGS = [];
 let DEFAULT_LEVEL_DATA = [];
 let terrainDefaults = null;
 let bgImages = [];
+let skyImages = [];
 
 const canvases = [];
 const ctxs = [];
@@ -46,7 +47,10 @@ function lerp(a, b, t) {
 }
 
 async function loadBackgroundImages(levelIndex) {
-  bgImages[levelIndex] = await Promise.all(LEVEL_CONFIGS[levelIndex].stripPaths.map((path) => loadImage(path).catch(() => null)));
+  // Le stesse immagini del gioco, disegni personalizzati compresi
+  const { id, stripPaths, farPaths } = LEVEL_CONFIGS[levelIndex];
+  skyImages[levelIndex] = await Promise.all(farPaths.map((path) => loadImage(path).catch(() => null)));
+  bgImages[levelIndex] = await Promise.all(stripPaths.map((path, i) => loadStrip(id, i, path, spriteState.overrides).catch(() => null)));
 }
 
 async function loadJson(path) {
@@ -58,7 +62,7 @@ async function loadJson(path) {
 async function loadLevelFiles() {
   const [config, terrain] = await Promise.all([loadJson('./assets/config.json'), loadJson('./assets/terrain.json')]);
   terrainDefaults = terrain;
-  LEVEL_CONFIGS = config.levels.map(({ id, title, subtitle, stripPaths, segments }) => ({ id, title, subtitle, stripPaths, segments }));
+  LEVEL_CONFIGS = config.levels.map(({ id, title, subtitle, stripPaths, farPaths = [], segments }) => ({ id, title, subtitle, stripPaths, farPaths, segments }));
   DEFAULT_LEVEL_DATA = config.levels.map((level, i) => ({
     terrainProfiles: terrain.levels[i].terrainProfiles,
     solidSpans: terrain.levels[i].solidSpans,
@@ -213,7 +217,7 @@ function buildLevelCanvas(levelIndex, sectionIndex) {
 
   const canvas = document.createElement('canvas');
   canvas.width = SOURCE_SECTION_WIDTH;
-  canvas.height = section.sh;
+  canvas.height = SCENE_HEIGHT;
   canvas.dataset.level = String(levelIndex);
   canvas.dataset.section = String(sectionIndex);
 
@@ -328,14 +332,19 @@ function addSolidRange(levelIndex, sectionIndex, fromX, toX) {
 }
 
 function drawBackground(ctx, levelIndex, sectionIndex) {
+  // Stessa composizione del gioco: cielo, poi scena. La riga 0 è quella del disegno originale.
   const image = bgImages[levelIndex]?.[sectionIndex];
-  const { sh } = LEVEL_CONFIGS[levelIndex].segments[sectionIndex];
-  if (image) {
-    ctx.drawImage(image, 0, 0, SOURCE_SECTION_WIDTH, sh);
-  } else {
-    ctx.fillStyle = '#10253f';
-    ctx.fillRect(0, 0, SOURCE_SECTION_WIDTH, sh);
-  }
+  const sky = skyImages[levelIndex]?.[sectionIndex];
+  const segment = LEVEL_CONFIGS[levelIndex].segments[sectionIndex];
+  const top = sceneTop(segment);
+  ctx.save();
+  ctx.imageSmoothingEnabled = true;
+  ctx.fillStyle = '#4b2a5e';
+  ctx.fillRect(0, top, SOURCE_SECTION_WIDTH, SCENE_HEIGHT);
+  if (sky) ctx.drawImage(sky, 0, top, SOURCE_SECTION_WIDTH, sky.height * SOURCE_SECTION_WIDTH / sky.width);
+  if (image && isScene(image)) ctx.drawImage(image, 0, top, SOURCE_SECTION_WIDTH, SCENE_HEIGHT);
+  else if (image) ctx.drawImage(image, 0, 0, SOURCE_SECTION_WIDTH, segment.sh);
+  ctx.restore();
 }
 
 function drawSolidTerrain(ctx, samples, spans, sectionHeight) {
@@ -404,11 +413,13 @@ function drawSection(levelIndex, sectionIndex) {
   const spans = level.solidSpans[sectionIndex];
   const gaps = invertSpans(spans);
 
-  ctx.clearRect(0, 0, SOURCE_SECTION_WIDTH, section.sh);
+  const top = sceneTop(section);
+  ctx.setTransform(1, 0, 0, 1, 0, -top);
   drawBackground(ctx, levelIndex, sectionIndex);
   drawSolidTerrain(ctx, samples, spans, section.sh);
   drawGapRegions(ctx, gaps, section.sh);
   drawTerrainLine(ctx, samples);
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
 
   ctx.save();
   ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
@@ -439,7 +450,7 @@ function syncLevelView() {
 
 function buildData() {
   return {
-    version: 3,
+    version: 4,
     sourceSectionWidth: SOURCE_SECTION_WIDTH,
     levels: state.levels.map((level, levelIndex) => ({
       id: level.id,
@@ -553,7 +564,7 @@ function pointerToSectionAction(event, canvas) {
   const rect = canvas.getBoundingClientRect();
   return {
     x: clamp(((event.clientX - rect.left) / rect.width) * canvas.width, 0, canvas.width),
-    y: clamp(((event.clientY - rect.top) / rect.height) * canvas.height, 0, canvas.height)
+    y: ((event.clientY - rect.top) / rect.height) * canvas.height + sceneTop(LEVEL_CONFIGS[canvas.dataset.level].segments[canvas.dataset.section])
   };
 }
 
@@ -743,17 +754,19 @@ class PixelEditor {
     this.display.addEventListener('pointercancel', this._onUp.bind(this));
   }
 
-  async loadFromURL(src) {
+  // `maxWidth`: i fondali si ridisegnano alla larghezza originale, altrimenti non entrerebbero nel browser
+  async loadFromURL(src, maxWidth = Infinity) {
     return new Promise((resolve) => {
       const img = new Image();
       img.crossOrigin = 'anonymous';
       img.onload = () => {
         this.source = document.createElement('canvas');
-        this.source.width  = img.naturalWidth  || img.width;
-        this.source.height = img.naturalHeight || img.height;
+        const shrink = Math.min(1, maxWidth / img.naturalWidth);
+        this.source.width  = Math.round(img.naturalWidth * shrink);
+        this.source.height = Math.round(img.naturalHeight * shrink);
         const ctx = this.source.getContext('2d', { willReadFrequently: true });
         ctx.clearRect(0, 0, this.source.width, this.source.height);
-        ctx.drawImage(img, 0, 0);
+        ctx.drawImage(img, 0, 0, this.source.width, this.source.height);
         this._recalcZoom();
         this.render();
         resolve();
@@ -818,7 +831,7 @@ class PixelEditor {
   _pushUndo() {
     const ctx = this.source.getContext('2d', { willReadFrequently: true });
     this.undoStack.push(ctx.getImageData(0, 0, this.source.width, this.source.height));
-    if (this.undoStack.length > 50) this.undoStack.shift();
+    if (this.undoStack.length > (this.source.width > 1000 ? 12 : 50)) this.undoStack.shift();
     this.redoStack = [];
   }
 
@@ -1064,7 +1077,7 @@ async function openSpriteEditor(item) {
   pixelEditor.redoStack = [];
 
   const src = spriteState.overrides[item.key] || await originalSource(item.key);
-  await pixelEditor.loadFromURL(src);
+  await pixelEditor.loadFromURL(src, SOURCE_SECTION_WIDTH);
 
   if (infoEl) infoEl.textContent = pixelEditor.imageSize;
 }
@@ -1075,22 +1088,36 @@ async function saveSpriteOverride(path, dataURL) {
   spriteState.overrides[path] = dataURL;
   await saveOverrides();
   buildSpriteGrid();
+  await refreshBackgrounds(path);
 }
 
 async function removeSpriteOverride(path) {
   delete spriteState.overrides[path];
   await saveOverrides();
   buildSpriteGrid();
+  await refreshBackgrounds(path);
+}
+
+// Un fondale ridisegnato si vede subito anche nelle altre schede
+async function refreshBackgrounds(key) {
+  const strip = key.match(/^level-(\d)\/\d$/);
+  if (!strip) return;
+  await loadBackgroundImages(strip[1] - 1);
+  drawActiveLevel();
+  renderEntCanvas();
 }
 
 // ═══════════════════════════════════════════════════════
 //  ENTITY EDITOR  (Gemme & Nemici)
 // ═══════════════════════════════════════════════════════
 
-const ENT_BAND_Y     = 180;
-const ENT_GAME_H     = 1440;
 const ENT_CANVAS_W   = 800;
-const ENT_CANVAS_H   = 200;
+const ENT_CANVAS_H   = 308;
+// Dalla y del mondo a quella del riquadro, e ritorno: il riquadro mostra l'intera scena in proporzione
+const entZoom = () => ENT_CANVAS_W / entSectionWidth();
+const entTop = () => BAND_Y + sceneTop(LEVEL_CONFIGS[ent.levelIndex].segments[ent.sectionIndex]) * WORLD_SCALE;
+const entToCanvasY = (y) => (y - entTop()) * entZoom();
+const entToWorldY = (y) => y / entZoom() + entTop();
 
 const ENT_ENEMY_TYPES = [
   { key: 'banditi',           label: 'Banditi',  color: '#5aa7f0' },
@@ -1105,14 +1132,8 @@ const ent = {
   enemyType:    'banditi'
 };
 
-// Returns the world-space section width for a level
-function entSectionWidth(levelIndex, sectionIndex = ent.sectionIndex) {
-  return sectionWidth({ bandHeight: BAND_HEIGHT, segments: LEVEL_CONFIGS[levelIndex].segments }, sectionIndex);
-}
-
-function entScale(levelIndex, sectionIndex) {
-  return sectionScale({ bandHeight: BAND_HEIGHT, segments: LEVEL_CONFIGS[levelIndex].segments }, sectionIndex);
-}
+const entSectionWidth = () => sectionWidth();
+const entScale = () => WORLD_SCALE;
 
 // Returns the mutable entity array for subTab
 function entGetAll(levelIndex, subTab) {
@@ -1134,7 +1155,7 @@ function entGroundY(worldX, levelIndex, sectionIndex) {
   const idx   = Math.round(clamp(srcX, 0, SOURCE_SECTION_WIDTH - 1) / 8);
   const samps = state.levels[levelIndex]?.terrainSamples?.[sectionIndex] || [];
   const srcY  = samps[clamp(idx, 0, samps.length - 1)] ?? 0;
-  return ENT_BAND_Y + Math.round(srcY * scale);
+  return BAND_Y + Math.round(srcY * scale);
 }
 
 // Draw the entity canvas
@@ -1153,17 +1174,12 @@ function renderEntCanvas() {
   const scale    = entScale(lv, sec);
 
   // Background strip
-  const img = bgImages[lv]?.[sec];
-  if (img?.naturalWidth) {
-    // Lo sfondo occupa la stessa fascia che ha nel gioco: stelle e nemici stanno dove li vedi
-    ctx.fillStyle = '#0a0618';
-    ctx.fillRect(0, 0, cw, ch);
-    ctx.drawImage(img, 0, ENT_BAND_Y / ENT_GAME_H * ch, cw, BAND_HEIGHT / ENT_GAME_H * ch);
-  } else {
-    ctx.fillStyle = '#0a0618';
-    ctx.fillRect(0, 0, cw, ch);
-  }
-  ctx.fillStyle = 'rgba(0,0,0,.4)';
+  // Lo sfondo è quello del gioco: stelle e nemici stanno dove li vedi
+  const k = cw / SOURCE_SECTION_WIDTH;
+  ctx.setTransform(k, 0, 0, k, 0, -sceneTop(LEVEL_CONFIGS[lv].segments[sec]) * k);
+  drawBackground(ctx, lv, sec);
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.fillStyle = 'rgba(0,0,0,.25)';
   ctx.fillRect(0, 0, cw, ch);
 
   // Terrain line
@@ -1176,8 +1192,7 @@ function renderEntCanvas() {
     for (let i = 0; i < samps.length; i++) {
       const worldX  = i * 8 * scale;
       const cx      = worldX / secW * cw;
-      const gameY   = ENT_BAND_Y + samps[i] * scale;
-      const cy      = gameY / ENT_GAME_H * ch;
+      const cy      = entToCanvasY(BAND_Y + samps[i] * scale);
       i === 0 ? ctx.moveTo(cx, cy) : ctx.lineTo(cx, cy);
     }
     ctx.stroke();
@@ -1189,8 +1204,8 @@ function renderEntCanvas() {
   for (const item of items) {
     const cx = item.x / secW * cw;
     const cy = ent.subTab === 'collectibles'
-      ? (Number(item.y) || 0) / ENT_GAME_H * ch
-      : entGroundY(item.x, lv, sec) / ENT_GAME_H * ch;
+      ? entToCanvasY(Number(item.y) || 0)
+      : entToCanvasY(entGroundY(item.x, lv, sec));
 
     if (ent.subTab === 'collectibles') {
       ctx.save();
@@ -1404,7 +1419,7 @@ function initEntityEditor() {
     const py    = (e.clientY - rect.top)   * (ENT_CANVAS_H / rect.height);
     const secW  = entSectionWidth(ent.levelIndex);
     const worldX = px / ENT_CANVAS_W * secW;
-    const gameY  = py / ENT_CANVAS_H * ENT_GAME_H;
+    const gameY  = entToWorldY(py);
 
     const allItems = entGetAll(ent.levelIndex, ent.subTab);
     const secItems = entGetSection(ent.levelIndex, ent.sectionIndex, ent.subTab);
@@ -1414,8 +1429,8 @@ function initEntityEditor() {
     for (const item of secItems) {
       const icx = item.x / secW * ENT_CANVAS_W;
       const icy = ent.subTab === 'collectibles'
-        ? (Number(item.y) || 0) / ENT_GAME_H * ENT_CANVAS_H
-        : entGroundY(item.x, ent.levelIndex, ent.sectionIndex) / ENT_GAME_H * ENT_CANVAS_H;
+        ? entToCanvasY(Number(item.y) || 0)
+        : entToCanvasY(entGroundY(item.x, ent.levelIndex, ent.sectionIndex));
       if (Math.hypot(px - icx, py - icy) < 16) { hit = item; break; }
     }
 
@@ -1554,7 +1569,7 @@ function initSpriteEditor() {
     reader.onload = async (ev) => {
       const dataURL = ev.target.result;
       if (!pixelEditor || !spriteState.editingKey) return;
-      await pixelEditor.loadFromURL(dataURL);
+      await pixelEditor.loadFromURL(dataURL, SOURCE_SECTION_WIDTH);
       const infoEl = document.getElementById('pe-info');
       if (infoEl) infoEl.textContent = pixelEditor.imageSize;
     };
@@ -1581,6 +1596,7 @@ function initSpriteEditor() {
 async function init() {
   showStorageMode();
   await loadLevelFiles();
+  await loadOverridesFromStorage();
   for (let i = 0; i < LEVEL_CONFIGS.length; i++) {
     await loadBackgroundImages(i);
   }
@@ -1589,7 +1605,6 @@ async function init() {
   setMode('terrain');
   setActiveLevel(0);
 
-  await loadOverridesFromStorage();
   initSpriteEditor();
   initEntityEditor();
 }
