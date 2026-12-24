@@ -1,143 +1,13 @@
-const SOURCE_SECTION_WIDTH = 1536;
-const STORAGE_KEY = 'familygame-terrain';
-const CONFIG_PATH = './assets/config.json';
-const LEVEL_CONFIGS = [
-  {
-    id: 'level-1',
-    title: 'Livello 1',
-    subtitle: 'Prima serie di schermate',
-    backgroundPath: './level.png',
-    stripPaths: ['./level_strip_0.png', './level_strip_1.png', './level_strip_2.png'],
-    sourceSectionHeight: 341,
-    segments: [
-      { sy: 0, sh: 341 },
-      { sy: 341, sh: 341 },
-      { sy: 682, sh: 342 }
-    ]
-  },
-  {
-    id: 'level-2',
-    title: 'Livello 2',
-    subtitle: 'Seconda serie di schermate',
-    backgroundPath: './level2_strip_0.png',
-    stripPaths: [
-      './level2_strip_0.png',
-      './level2_strip_1.png',
-      './level2_strip_2.png',
-      './level2_strip_3.png'
-    ],
-    sourceSectionHeight: 256,
-    segments: [
-      { sy: 0, sh: 256 },
-      { sy: 256, sh: 256 },
-      { sy: 512, sh: 256 },
-      { sy: 768, sh: 256 }
-    ]
-  }
-];
+import { assetUrl, drawFrame, loadAtlas, loadImage, migrateOverrides } from './assets.js';
+import { BAND_HEIGHT, migrateTerrain, SOURCE_WIDTH as SOURCE_SECTION_WIDTH, sectionScale, sectionWidth } from './level-data.js';
+import { clear, FILE_FORMAT, load, save, storageMode } from './storage.js';
+import { VERSION } from './version.js';
 
-const DEFAULT_LEVEL_DATA = [
-  {
-    terrainProfiles: [
-      [
-        { x: 0, y: 298 },
-        { x: 180, y: 298 },
-        { x: 360, y: 299 },
-        { x: 560, y: 299 },
-        { x: 720, y: 304 },
-        { x: 860, y: 309 },
-        { x: 1040, y: 311 },
-        { x: 1240, y: 304 },
-        { x: 1400, y: 298 },
-        { x: 1536, y: 297 }
-      ],
-      [
-        { x: 0, y: 299 },
-        { x: 180, y: 299 },
-        { x: 360, y: 300 },
-        { x: 540, y: 304 },
-        { x: 700, y: 311 },
-        { x: 860, y: 314 },
-        { x: 1020, y: 312 },
-        { x: 1180, y: 305 },
-        { x: 1340, y: 298 },
-        { x: 1536, y: 295 }
-      ],
-      [
-        { x: 0, y: 297 },
-        { x: 220, y: 297 },
-        { x: 420, y: 297 },
-        { x: 640, y: 299 },
-        { x: 840, y: 301 },
-        { x: 1020, y: 300 },
-        { x: 1220, y: 298 },
-        { x: 1380, y: 297 },
-        { x: 1536, y: 296 }
-      ]
-    ],
-    solidSpans: [
-      [{ from: 0, to: 1536 }],
-      [
-        { from: 0, to: 560 },
-        { from: 1120, to: 1536 }
-      ],
-      [{ from: 0, to: 1536 }]
-    ]
-  },
-  {
-    terrainProfiles: [
-      [
-        { x: 0, y: 210 },
-        { x: 160, y: 210 },
-        { x: 340, y: 209 },
-        { x: 520, y: 208 },
-        { x: 760, y: 214 },
-        { x: 980, y: 218 },
-        { x: 1210, y: 216 },
-        { x: 1400, y: 212 },
-        { x: 1536, y: 210 }
-      ],
-      [
-        { x: 0, y: 212 },
-        { x: 220, y: 212 },
-        { x: 400, y: 214 },
-        { x: 620, y: 218 },
-        { x: 840, y: 219 },
-        { x: 1040, y: 216 },
-        { x: 1230, y: 213 },
-        { x: 1536, y: 211 }
-      ],
-      [
-        { x: 0, y: 213 },
-        { x: 180, y: 213 },
-        { x: 400, y: 214 },
-        { x: 620, y: 216 },
-        { x: 840, y: 219 },
-        { x: 1040, y: 221 },
-        { x: 1230, y: 217 },
-        { x: 1536, y: 212 }
-      ],
-      [
-        { x: 0, y: 214 },
-        { x: 220, y: 214 },
-        { x: 460, y: 213 },
-        { x: 700, y: 214 },
-        { x: 940, y: 216 },
-        { x: 1180, y: 215 },
-        { x: 1380, y: 213 },
-        { x: 1536, y: 212 }
-      ]
-    ],
-    solidSpans: [
-      [{ from: 0, to: 1536 }],
-      [{ from: 0, to: 1536 }],
-      [{ from: 0, to: 1536 }],
-      [{ from: 0, to: 1536 }]
-    ]
-  }
-];
-
-const bgImages = LEVEL_CONFIGS.map(() => []);
+// Livelli, terreno, stelle e nemici di partenza: gli stessi file che legge il gioco.
+let LEVEL_CONFIGS = [];
+let DEFAULT_LEVEL_DATA = [];
+let terrainDefaults = null;
+let bgImages = [];
 
 const canvases = [];
 const ctxs = [];
@@ -152,7 +22,7 @@ const elements = {
   copy: document.getElementById('copy'),
   reset: document.getElementById('reset'),
   import: document.getElementById('import'),
-  levelButtons: LEVEL_CONFIGS.map((_, index) => document.getElementById(`level-${index}`))
+  levelButtons: [0, 1].map((index) => document.getElementById(`level-${index}`))
 };
 
 const state = {
@@ -160,7 +30,6 @@ const state = {
   activeLevelIndex: 0,
   levels: [],
   drag: null,
-  lastJson: '',
   dirty: false
 };
 
@@ -176,73 +45,31 @@ function lerp(a, b, t) {
   return a + (b - a) * t;
 }
 
-function loadImage(path) {
-  return new Promise((resolve) => {
-    const img = new Image();
-    img.onload = () => resolve(img);
-    img.onerror = () => resolve(null);
-    img.src = path;
-  });
-}
-
 async function loadBackgroundImages(levelIndex) {
-  const level = LEVEL_CONFIGS[levelIndex];
-  const paths = Array.isArray(level.stripPaths) && level.stripPaths.length
-    ? level.stripPaths
-    : [level.backgroundPath];
-  const images = [];
-  for (const path of paths) {
-    images.push(await loadImage(path));
-  }
-  bgImages[levelIndex] = images;
+  bgImages[levelIndex] = await Promise.all(LEVEL_CONFIGS[levelIndex].stripPaths.map((path) => loadImage(path).catch(() => null)));
 }
 
-async function loadEditorConfig() {
-  try {
-    const response = await fetch(CONFIG_PATH, { cache: 'no-store' });
-    if (!response.ok) {
-      return null;
-    }
-    return await response.json();
-  } catch {
-    return null;
-  }
+async function loadJson(path) {
+  const response = await fetch(assetUrl(path));
+  if (!response.ok) throw new Error(`${path}: ${response.status}`);
+  return response.json();
 }
 
-function applyConfigStripPaths(config) {
-  const levels = Array.isArray(config?.levels) ? config.levels : [];
-  for (let i = 0; i < LEVEL_CONFIGS.length; i++) {
-    const configLevel = levels[i];
-    const stripPaths = Array.isArray(configLevel?.stripPaths) && configLevel.stripPaths.length
-      ? configLevel.stripPaths
-      : LEVEL_CONFIGS[i].stripPaths;
-    LEVEL_CONFIGS[i].stripPaths = stripPaths;
-  }
-}
-
-function sectionCountFor(levelIndex) {
-  return LEVEL_CONFIGS[levelIndex].segments.length;
+async function loadLevelFiles() {
+  const [config, terrain] = await Promise.all([loadJson('./assets/config.json'), loadJson('./assets/terrain.json')]);
+  terrainDefaults = terrain;
+  LEVEL_CONFIGS = config.levels.map(({ id, title, subtitle, stripPaths, segments }) => ({ id, title, subtitle, stripPaths, segments }));
+  DEFAULT_LEVEL_DATA = config.levels.map((level, i) => ({
+    terrainProfiles: terrain.levels[i].terrainProfiles,
+    solidSpans: terrain.levels[i].solidSpans,
+    collectibles: level.collectibles || [],
+    enemies: level.enemies || []
+  }));
+  bgImages = LEVEL_CONFIGS.map(() => []);
 }
 
 function levelHeight(levelIndex, sectionIndex) {
-  return LEVEL_CONFIGS[levelIndex].segments[sectionIndex]?.sh || LEVEL_CONFIGS[levelIndex].sourceSectionHeight;
-}
-
-function makeDefaultLevelData(levelIndex) {
-  const template = DEFAULT_LEVEL_DATA[levelIndex] || DEFAULT_LEVEL_DATA[0];
-  const sectionCount = sectionCountFor(levelIndex);
-  const terrainProfiles = [];
-  const solidSpans = [];
-  for (let i = 0; i < sectionCount; i++) {
-    const templateIndex = Math.min(i, template.terrainProfiles.length - 1);
-    terrainProfiles.push(deepClone(template.terrainProfiles[templateIndex]));
-    solidSpans.push(deepClone(template.solidSpans[Math.min(i, template.solidSpans.length - 1)]));
-  }
-  return {
-    ...deepClone(LEVEL_CONFIGS[levelIndex]),
-    terrainProfiles,
-    solidSpans
-  };
+  return LEVEL_CONFIGS[levelIndex].segments[sectionIndex].sh;
 }
 
 function normalizePoints(points, maxY) {
@@ -336,69 +163,24 @@ function samplesToPoints(samples, maxY, step = 8) {
 }
 
 function normalizeLevelData(input, levelIndex) {
-  const fallback = makeDefaultLevelData(levelIndex);
+  const fallback = DEFAULT_LEVEL_DATA[levelIndex];
   const config = LEVEL_CONFIGS[levelIndex];
-  const sectionCount = config.segments.length;
-  const normalized = {
-    id: input?.id || config.id,
-    title: input?.title || config.title,
-    subtitle: input?.subtitle || config.subtitle,
-    backgroundPath: input?.backgroundPath || config.backgroundPath,
-    sourceSectionHeight: Number(input?.sourceSectionHeight) || config.sourceSectionHeight,
-    segments: deepClone(input?.segments?.length ? input.segments : config.segments),
-    terrainProfiles: [],
-    solidSpans: []
+  return {
+    ...deepClone(config),
+    terrainProfiles: config.segments.map((segment, i) => normalizePoints(input?.terrainProfiles?.[i] || fallback.terrainProfiles[i], segment.sh)),
+    solidSpans: config.segments.map((_, i) => normalizeSpans(input?.solidSpans?.[i] || fallback.solidSpans[i])),
+    collectibles: deepClone(input?.collectibles || fallback.collectibles),
+    enemies: deepClone(input?.enemies || fallback.enemies)
   };
-
-  for (let i = 0; i < sectionCount; i++) {
-    const maxY = normalized.segments[i]?.sh || normalized.sourceSectionHeight;
-    const profilePoints = input?.terrainProfiles?.[i] || fallback.terrainProfiles[Math.min(i, fallback.terrainProfiles.length - 1)];
-    const spans = input?.solidSpans?.[i] || fallback.solidSpans[Math.min(i, fallback.solidSpans.length - 1)];
-    normalized.terrainProfiles.push(normalizePoints(profilePoints, maxY));
-    normalized.solidSpans.push(normalizeSpans(spans));
-  }
-
-  return normalized;
 }
 
 function normalizeTerrainData(data) {
-  if (Array.isArray(data?.levels) && data.levels.length) {
-    return {
-      levels: LEVEL_CONFIGS.map((_, index) => normalizeLevelData(data.levels[index], index))
-    };
-  }
-
-  return {
-    levels: LEVEL_CONFIGS.map((_, index) => {
-      if (index === 0 && (data?.terrainProfiles || data?.solidSpans)) {
-        return normalizeLevelData(data, index);
-      }
-      return makeDefaultLevelData(index);
-    })
-  };
+  return { levels: LEVEL_CONFIGS.map((_, index) => normalizeLevelData(data?.levels?.[index], index)) };
 }
 
-function buildData() {
-  return {
-    version: 2,
-    sourceSectionWidth: SOURCE_SECTION_WIDTH,
-    levels: state.levels.map((level, levelIndex) => ({
-      id: level.id,
-      title: level.title,
-      subtitle: level.subtitle,
-      backgroundPath: level.backgroundPath,
-      sourceSectionHeight: level.sourceSectionHeight,
-      segments: deepClone(level.segments),
-      terrainProfiles: state.levels[levelIndex].terrainSamples.map((samples, sectionIndex) =>
-        samplesToPoints(samples, levelHeight(levelIndex, sectionIndex))
-      ),
-      solidSpans: deepClone(level.solidSpans)
-    }))
-  };
-}
-
-function setStatus(text) {
+function setStatus(text, tone = '') {
   elements.status.textContent = text;
+  elements.status.dataset.tone = tone;
 }
 
 function setMode(mode) {
@@ -406,12 +188,6 @@ function setMode(mode) {
   elements.terrain.classList.toggle('active', mode === 'terrain');
   elements.gap.classList.toggle('active', mode === 'gap');
   elements.erase.classList.toggle('active', mode === 'erase');
-  const labels = {
-    terrain: 'Disegna terreno',
-    gap: 'Crea buco',
-    erase: 'Ripara buco'
-  };
-  setStatus(labels[mode] || mode);
 }
 
 function setActiveLevel(levelIndex) {
@@ -429,7 +205,7 @@ function buildLevelCanvas(levelIndex, sectionIndex) {
   const head = document.createElement('div');
   head.className = 'section-head';
   const title = document.createElement('h2');
-  title.textContent = `${level.title} - Strip ${sectionIndex + 1}`;
+  title.textContent = `${level.title} - Area ${sectionIndex + 1}`;
   const subtitle = document.createElement('small');
   subtitle.textContent = `${level.subtitle} | ${section.sh}px`;
   head.appendChild(title);
@@ -470,14 +246,6 @@ function drawActiveLevel() {
   for (let i = 0; i < level.segments.length; i++) {
     drawSection(levelIndex, i);
   }
-}
-
-function getCanvasPoint(event, canvas) {
-  const rect = canvas.getBoundingClientRect();
-  return {
-    x: clamp(((event.clientX - rect.left) / rect.width) * canvas.width, 0, canvas.width),
-    y: clamp(((event.clientY - rect.top) / rect.height) * canvas.height, 0, canvas.height)
-  };
 }
 
 function paintTerrain(levelIndex, sectionIndex, x, y, lastX = null, lastY = null) {
@@ -560,31 +328,14 @@ function addSolidRange(levelIndex, sectionIndex, fromX, toX) {
 }
 
 function drawBackground(ctx, levelIndex, sectionIndex) {
-  const images = bgImages[levelIndex] || [];
-  const image = images[sectionIndex];
-  const section = LEVEL_CONFIGS[levelIndex].segments[sectionIndex];
-  if (!image || !image.complete || !image.naturalWidth) {
+  const image = bgImages[levelIndex]?.[sectionIndex];
+  const { sh } = LEVEL_CONFIGS[levelIndex].segments[sectionIndex];
+  if (image) {
+    ctx.drawImage(image, 0, 0, SOURCE_SECTION_WIDTH, sh);
+  } else {
     ctx.fillStyle = '#10253f';
-    ctx.fillRect(0, 0, SOURCE_SECTION_WIDTH, section.sh);
-    return;
+    ctx.fillRect(0, 0, SOURCE_SECTION_WIDTH, sh);
   }
-
-  if (images.length > 1) {
-    ctx.drawImage(image, 0, 0, SOURCE_SECTION_WIDTH, section.sh);
-    return;
-  }
-
-  ctx.drawImage(
-    image,
-    0,
-    section.sy,
-    SOURCE_SECTION_WIDTH,
-    section.sh,
-    0,
-    0,
-    SOURCE_SECTION_WIDTH,
-    section.sh
-  );
 }
 
 function drawSolidTerrain(ctx, samples, spans, sectionHeight) {
@@ -665,7 +416,7 @@ function drawSection(levelIndex, sectionIndex) {
   ctx.fillStyle = '#f4f6ff';
   ctx.font = '18px monospace';
   ctx.fillText(
-    `${level.title} | strip ${sectionIndex + 1}/${level.segments.length} | solidi ${spans.length} | buchi ${gaps.length}`,
+    `${level.title} | area ${sectionIndex + 1}/${level.segments.length} | solidi ${spans.length} | buchi ${gaps.length}`,
     24,
     35
   );
@@ -688,14 +439,12 @@ function syncLevelView() {
 
 function buildData() {
   return {
-    version: 2,
+    version: 3,
     sourceSectionWidth: SOURCE_SECTION_WIDTH,
     levels: state.levels.map((level, levelIndex) => ({
       id: level.id,
       title: level.title,
       subtitle: level.subtitle,
-      backgroundPath: level.backgroundPath,
-      sourceSectionHeight: level.sourceSectionHeight,
       segments: deepClone(level.segments),
       terrainProfiles: level.terrainSamples.map((samples, sectionIndex) =>
         samplesToPoints(samples, levelHeight(levelIndex, sectionIndex))
@@ -707,40 +456,76 @@ function buildData() {
   };
 }
 
-async function saveToSQLiteAndLocalStorage() {
-  const data = buildData();
-  const json = JSON.stringify(data, null, 2);
-
-  try {
-    const response = await fetch('/api/terrain', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: json
-    });
-    if (response.ok) {
-      setStatus('Salvato in SQLite + localStorage');
-    }
-  } catch {
-    setStatus('SQLite non disponibile, salvo solo in localStorage');
-  }
-
-  window.localStorage.setItem(STORAGE_KEY, json);
-  state.lastJson = json;
-  state.dirty = false;
+function markDirty() {
+  state.dirty = true;
+  setStatus('Modifiche non salvate', 'warn');
 }
 
-function downloadJson() {
-  const json = JSON.stringify(buildData(), null, 2);
-  const blob = new Blob([json], { type: 'application/json' });
-  const url = URL.createObjectURL(blob);
+// Un solo messaggio per tutti i salvataggi, e dice la verità su dove sono finiti.
+function reportSave(result) {
+  const done = result.server || result.device;
+  if (result.server) setStatus('Salvato sul server di sviluppo', 'good');
+  else if (result.device && storageMode === 'server') setStatus('Server non raggiungibile: salvato solo su questo dispositivo', 'warn');
+  else if (result.device) setStatus('Salvato su questo dispositivo', 'good');
+  else if (result.full) setStatus('Non salvato: lo spazio del browser è pieno. Esporta le modifiche in un file', 'bad');
+  else setStatus('Non salvato: il browser non lo permette (navigazione privata?). Esporta le modifiche in un file', 'bad');
+  return done;
+}
+
+async function saveTerrain() {
+  if (reportSave(await save('terrain', buildData()))) state.dirty = false;
+}
+
+function showStorageMode() {
+  const badge = document.getElementById('mode-badge');
+  const note = document.getElementById('mode-note');
+  const server = storageMode === 'server';
+  badge.textContent = server ? 'Server di sviluppo' : 'Solo questo dispositivo';
+  note.textContent = server
+    ? 'Le modifiche si salvano nel database del server locale, con una copia in questo browser.'
+    : 'Le modifiche restano in questo browser e cambiano il gioco solo qui. Se cancelli i dati del sito si perdono: esportale in un file per conservarle o portarle altrove.';
+}
+
+// Un file solo con tutto: terreno, stelle, nemici e disegni.
+function exportFile() {
+  const content = { format: FILE_FORMAT, game: VERSION, terrain: buildData(), sprites: spriteState.overrides };
+  const url = URL.createObjectURL(new Blob([JSON.stringify(content)], { type: 'application/json' }));
   const anchor = document.createElement('a');
   anchor.href = url;
-  anchor.download = 'terrain.json';
+  anchor.download = 'famiglia-in-avventura-modifiche.json';
   document.body.appendChild(anchor);
   anchor.click();
   anchor.remove();
-  URL.revokeObjectURL(url);
-  setStatus('JSON esportato');
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+  setStatus('File esportato', 'good');
+}
+
+async function importFile(file) {
+  let data;
+  try {
+    data = JSON.parse(await file.text());
+  } catch {
+    setStatus('Questo file non è leggibile: serve quello creato con Esporta', 'bad');
+    return;
+  }
+  const whole = data?.format === FILE_FORMAT;
+  const terrain = whole ? data.terrain : data; // vanno bene anche i vecchi file del solo terreno
+  if (!Array.isArray(terrain?.levels) && !Array.isArray(terrain?.terrainProfiles)) {
+    setStatus('Questo file non contiene livelli del gioco', 'bad');
+    return;
+  }
+  if (!confirm('Il file sostituisce le modifiche presenti qui. Continuo?')) return;
+  loadTerrainFromSource(migrateTerrain(terrain, terrainDefaults));
+  const results = [await save('terrain', buildData())];
+  if (whole) {
+    spriteState.overrides = migrateOverrides(data.sprites);
+    results.push(await save('sprites', spriteState.overrides));
+  }
+  buildSpriteGrid();
+  buildEntList();
+  renderEntCanvas();
+  const failed = results.find((r) => !r.device && !r.server);
+  if (reportSave(failed || results[0])) setStatus('File importato e salvato', 'good');
 }
 
 async function copyJson() {
@@ -749,61 +534,19 @@ async function copyJson() {
   setStatus('JSON copiato');
 }
 
-async function loadTerrainFromSource(data) {
-  const normalized = normalizeTerrainData(data);
-  state.levels = normalized.levels.map((level, index) => ({
-    ...LEVEL_CONFIGS[index],
+function loadTerrainFromSource(data) {
+  state.levels = normalizeTerrainData(data).levels.map((level, index) => ({
     ...level,
-    terrainSamples: level.terrainProfiles.map((points, sectionIndex) =>
-      pointsToSamples(points, levelHeight(index, sectionIndex))
-    ),
-    collectibles: Array.isArray(level.collectibles) ? deepClone(level.collectibles) : [],
-    enemies: Array.isArray(level.enemies) ? deepClone(level.enemies) : []
+    terrainSamples: level.terrainProfiles.map((points, sectionIndex) => pointsToSamples(points, levelHeight(index, sectionIndex)))
   }));
-  state.lastJson = JSON.stringify(buildData(), null, 2);
   state.dirty = false;
   syncLevelView();
 }
 
 async function loadInitialTerrain() {
-  try {
-    const response = await fetch('/api/terrain', { cache: 'no-store' });
-    if (response.ok) {
-      const data = await response.json();
-    if (data) {
-      await loadTerrainFromSource(data);
-      setStatus('Caricato da SQLite');
-      return;
-      }
-    }
-  } catch {
-    // fall through to localStorage
-  }
-
-  const saved = window.localStorage.getItem(STORAGE_KEY);
-  if (saved) {
-    try {
-      await loadTerrainFromSource(JSON.parse(saved));
-      setStatus('Caricato da localStorage');
-      return;
-    } catch {
-      // fall through
-    }
-  }
-
-  try {
-    const response = await fetch('./assets/terrain.json', { cache: 'no-store' });
-    if (response.ok) {
-      await loadTerrainFromSource(await response.json());
-      setStatus('Caricato da assets/terrain.json');
-      return;
-    }
-  } catch {
-    // fall through
-  }
-
-  await loadTerrainFromSource({ levels: DEFAULT_LEVEL_DATA });
-  setStatus('Caricato da valori predefiniti');
+  const saved = migrateTerrain(await load('terrain'), terrainDefaults);
+  loadTerrainFromSource(saved);
+  setStatus(saved ? 'Caricate le tue modifiche' : 'Livelli originali');
 }
 
 function pointerToSectionAction(event, canvas) {
@@ -833,7 +576,7 @@ function installCanvasEvents(canvas) {
     };
     if (state.mode === 'terrain') {
       paintTerrain(levelIndex, sectionIndex, x, y);
-      state.dirty = true;
+      markDirty();
       drawActiveLevel();
     }
   });
@@ -848,7 +591,7 @@ function installCanvasEvents(canvas) {
       paintTerrain(levelIndex, sectionIndex, x, y, state.drag.lastX, state.drag.lastY);
       state.drag.lastX = x;
       state.drag.lastY = y;
-      state.dirty = true;
+      markDirty();
       drawActiveLevel();
     }
   });
@@ -861,11 +604,11 @@ function installCanvasEvents(canvas) {
     const { x } = pointerToSectionAction(event, canvas);
     if (state.drag.mode === 'gap') {
       addGap(levelIndex, sectionIndex, state.drag.startX, x);
-      state.dirty = true;
+      markDirty();
       drawActiveLevel();
     } else if (state.drag.mode === 'erase') {
       addSolidRange(levelIndex, sectionIndex, state.drag.startX, x);
-      state.dirty = true;
+      markDirty();
       drawActiveLevel();
     }
     state.drag = null;
@@ -877,37 +620,29 @@ function installCanvasEvents(canvas) {
 }
 
 async function resetAll() {
-  try {
-    await fetch('/api/terrain', { method: 'DELETE' });
-  } catch {
-    // ignore
-  }
-  window.localStorage.removeItem(STORAGE_KEY);
-  await loadTerrainFromSource({ levels: DEFAULT_LEVEL_DATA });
-  setStatus('Ripristinato ai valori predefiniti');
+  await clear('terrain');
+  loadTerrainFromSource(null);
+  setStatus('Tornato ai livelli originali', 'good');
 }
 
 elements.terrain.addEventListener('click', () => setMode('terrain'));
 elements.gap.addEventListener('click', () => setMode('gap'));
 elements.erase.addEventListener('click', () => setMode('erase'));
 elements.saveLocal.addEventListener('click', () => {
-  saveToSQLiteAndLocalStorage().catch(() => setStatus('Salvataggio non disponibile'));
+  saveTerrain();
 });
-elements.download.addEventListener('click', downloadJson);
+elements.download.addEventListener('click', exportFile);
+document.getElementById('import-btn').addEventListener('click', () => elements.import.click());
 elements.copy.addEventListener('click', () => {
   copyJson().catch(() => setStatus('Copia non disponibile'));
 });
 elements.reset.addEventListener('click', () => {
-  resetAll().catch(() => setStatus('Reset non disponibile'));
+  if (confirm('Riportare terreno, stelle e nemici di tutti i livelli a come erano all\'inizio?')) resetAll();
 });
 elements.import.addEventListener('change', async () => {
   const file = elements.import.files?.[0];
-  if (!file) {
-    return;
-  }
-  const text = await file.text();
-  await loadTerrainFromSource(JSON.parse(text));
-  setStatus('Importato da file');
+  elements.import.value = '';
+  if (file) await importFile(file);
 });
 
 elements.levelButtons.forEach((button, index) => {
@@ -918,8 +653,6 @@ elements.levelButtons.forEach((button, index) => {
 //  SPRITE & BACKGROUNDS EDITOR
 // ═══════════════════════════════════════════════════════
 
-const SPRITE_OVERRIDES_KEY = 'familygame-sprites';
-const SPRITES_API_PATH = '/api/sprites';
 
 const GAME_PALETTE = [
   '#03192f','#f39b19','#00233d','#954a8f','#f2b35f','#d86d71','#2b3d19','#49622f',
@@ -929,96 +662,63 @@ const GAME_PALETTE = [
   '#000000','#ffffff','#ff0000','#00ff00','#0000ff','#ffff00','#ff00ff','#00ffff'
 ];
 
-function buildCharPaths(name, walkCount = 5) {
-  const dirs = ['right', 'left'];
-  const result = {};
-  for (const d of dirs) {
-    result[d] = {
-      idle: `./assets/character-sprites/${name}/idle_${d}.png`,
-      walk: Array.from({ length: walkCount }, (_, i) => `./assets/character-sprites/${name}/walk_${d}_${i + 1}.png`),
-      jump: Array.from({ length: 3 }, (_, i) => `./assets/character-sprites/${name}/jump_${d}_${i + 1}.png`)
-    };
-  }
-  return result;
-}
-
-function flattenPaths(entityId, paths) {
-  const frames = [];
-  for (const dir of ['right', 'left']) {
-    const dp = paths[dir];
-    frames.push({ key: `${entityId}/${dir}/idle`, label: `${dir} idle`, path: dp.idle });
-    dp.walk.forEach((p, i) => frames.push({ key: `${entityId}/${dir}/walk${i+1}`, label: `${dir} w${i+1}`, path: p }));
-    dp.jump.forEach((p, i) => frames.push({ key: `${entityId}/${dir}/jump${i+1}`, label: `${dir} j${i+1}`, path: p }));
-  }
-  return frames;
+function castFrames(name, walkCount) {
+  const states = ['idle', ...Array.from({ length: walkCount }, (_, i) => `walk_${i + 1}`), 'jump_1', 'jump_2', 'jump_3'];
+  const names = { idle: 'fermo', walk: 'passo', jump: 'salto' };
+  return ['right', 'left'].flatMap((dir) => states.map((state) => {
+    const [kind, n = ''] = state.split('_');
+    return { key: `${name}/${kind}_${dir}${n && `_${n}`}`, label: `${names[kind]} ${n} ${dir === 'right' ? '→' : '←'}` };
+  }));
 }
 
 const SPRITE_CATALOG = {
   characters: [
-    { id: 'dad',  label: 'Papà',   color: '#32b4ea', frames: flattenPaths('dad',  buildCharPaths('dad',  5)) },
-    { id: 'mom',  label: 'Mamma',  color: '#ff6f91', frames: flattenPaths('mom',  buildCharPaths('mom',  5)) },
-    { id: 'kid',  label: 'Bimbo',  color: '#56de61', frames: flattenPaths('kid',  buildCharPaths('kid',  3)) },
-    { id: 'teen', label: 'Teen',   color: '#ffbf38', frames: flattenPaths('teen', buildCharPaths('teen', 5)) }
+    { id: 'dad', label: 'Papà', frames: castFrames('dad', 5) },
+    { id: 'mom', label: 'Mamma', frames: castFrames('mom', 5) },
+    { id: 'kid', label: 'Lollo', frames: castFrames('kid', 5) },
+    { id: 'teen', label: 'Tiffy', frames: castFrames('teen', 5) }
   ],
   enemies: [
-    { id: 'banditi',          label: 'Banditi',        color: '#ff5b78', frames: flattenPaths('banditi',          buildCharPaths('banditi',          3)) },
-    { id: 'uomini_in_giacca', label: 'In Giacca',      color: '#8fd0ff', frames: flattenPaths('uomini_in_giacca', buildCharPaths('uomini_in_giacca', 3)) },
-    { id: 'ragazzini_bulli',  label: 'Ragazzini',      color: '#ffd23f', frames: flattenPaths('ragazzini_bulli',  buildCharPaths('ragazzini_bulli',  3)) }
-  ],
-  backgrounds: [
-    { id: 'level_strip_0',  label: 'L1 Strip 1', path: './level_strip_0.png'  },
-    { id: 'level_strip_1',  label: 'L1 Strip 2', path: './level_strip_1.png'  },
-    { id: 'level_strip_2',  label: 'L1 Strip 3', path: './level_strip_2.png'  },
-    { id: 'level2_strip_0', label: 'L2 Strip 1', path: './level2_strip_0.png' },
-    { id: 'level2_strip_1', label: 'L2 Strip 2', path: './level2_strip_1.png' },
-    { id: 'level2_strip_2', label: 'L2 Strip 3', path: './level2_strip_2.png' },
-    { id: 'level2_strip_3', label: 'L2 Strip 4', path: './level2_strip_3.png' }
+    { id: 'banditi', label: 'Banditi', frames: castFrames('banditi', 3) },
+    { id: 'uomini_in_giacca', label: 'In Giacca', frames: castFrames('uomini_in_giacca', 3) },
+    { id: 'ragazzini_bulli', label: 'Ragazzini', frames: castFrames('ragazzini_bulli', 3) }
   ]
 };
 
+// Immagine originale di una chiave: ritaglio dal foglio sprite, oppure striscia di sfondo.
+const originals = new Map();
+async function originalSource(key) {
+  const strip = key.match(/^level-(\d)\/(\d)$/);
+  if (strip) return assetUrl(LEVEL_CONFIGS[strip[1] - 1].stripPaths[strip[2] - 1]);
+  if (!originals.has(key)) {
+    const atlas = await loadAtlas();
+    const sheet = atlas.family[key] ? 'family' : 'enemies';
+    const [sx, sy, width, height, flip] = atlas[sheet][key];
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    drawFrame(canvas.getContext('2d'), { image: await loadImage(`./assets/sprites/${sheet}.webp`), sx, sy, width, height, flip }, 0, 0, width, height);
+    originals.set(key, canvas.toDataURL('image/png'));
+  }
+  return originals.get(key);
+}
+
 const spriteState = {
-  overrides: {},          // { path: 'data:image/png;base64,...' }
+  overrides: {},          // { 'dad/idle_right': 'data:image/png;base64,...' }
   activeCategory: 'characters',
   activeEntityId: 'dad',
-  editingPath: null,
   editingKey: null,
-  editingLabel: null,
-  originalSrc: null       // original path (not override) for reset
+  editingLabel: null
 };
 
 // ── Override persistence ──────────────────────────────
 
-function loadOverridesFromStorage() {
-  try {
-    const raw = window.localStorage.getItem(SPRITE_OVERRIDES_KEY);
-    spriteState.overrides = raw ? JSON.parse(raw) : {};
-  } catch { spriteState.overrides = {}; }
-}
-
-async function loadOverridesFromServer() {
-  try {
-    const r = await fetch(SPRITES_API_PATH, { cache: 'no-store' });
-    if (r.ok) {
-      const data = await r.json();
-      if (data && typeof data === 'object') {
-        spriteState.overrides = data;
-        window.localStorage.setItem(SPRITE_OVERRIDES_KEY, JSON.stringify(data));
-        return;
-      }
-    }
-  } catch { /* fall through */ }
-  loadOverridesFromStorage();
+async function loadOverridesFromStorage() {
+  spriteState.overrides = migrateOverrides(await load('sprites'));
 }
 
 async function saveOverrides() {
-  window.localStorage.setItem(SPRITE_OVERRIDES_KEY, JSON.stringify(spriteState.overrides));
-  try {
-    await fetch(SPRITES_API_PATH, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(spriteState.overrides)
-    });
-  } catch { /* server unavailable, localStorage is enough */ }
+  reportSave(await save('sprites', spriteState.overrides));
 }
 
 // ── PixelEditor class ─────────────────────────────────
@@ -1051,7 +751,7 @@ class PixelEditor {
         this.source = document.createElement('canvas');
         this.source.width  = img.naturalWidth  || img.width;
         this.source.height = img.naturalHeight || img.height;
-        const ctx = this.source.getContext('2d');
+        const ctx = this.source.getContext('2d', { willReadFrequently: true });
         ctx.clearRect(0, 0, this.source.width, this.source.height);
         ctx.drawImage(img, 0, 0);
         this._recalcZoom();
@@ -1116,7 +816,7 @@ class PixelEditor {
   }
 
   _pushUndo() {
-    const ctx = this.source.getContext('2d');
+    const ctx = this.source.getContext('2d', { willReadFrequently: true });
     this.undoStack.push(ctx.getImageData(0, 0, this.source.width, this.source.height));
     if (this.undoStack.length > 50) this.undoStack.shift();
     this.redoStack = [];
@@ -1124,7 +824,7 @@ class PixelEditor {
 
   undo() {
     if (!this.undoStack.length) return;
-    const ctx = this.source.getContext('2d');
+    const ctx = this.source.getContext('2d', { willReadFrequently: true });
     this.redoStack.push(ctx.getImageData(0, 0, this.source.width, this.source.height));
     ctx.putImageData(this.undoStack.pop(), 0, 0);
     this.render();
@@ -1132,7 +832,7 @@ class PixelEditor {
 
   redo() {
     if (!this.redoStack.length) return;
-    const ctx = this.source.getContext('2d');
+    const ctx = this.source.getContext('2d', { willReadFrequently: true });
     this.undoStack.push(ctx.getImageData(0, 0, this.source.width, this.source.height));
     ctx.putImageData(this.redoStack.pop(), 0, 0);
     this.render();
@@ -1141,7 +841,7 @@ class PixelEditor {
   _setPixel(x, y) {
     const w = this.source.width, h = this.source.height;
     if (x < 0 || y < 0 || x >= w || y >= h) return;
-    const ctx = this.source.getContext('2d');
+    const ctx = this.source.getContext('2d', { willReadFrequently: true });
     if (this.tool === 'eraser') {
       ctx.clearRect(x, y, 1, 1);
     } else {
@@ -1165,7 +865,7 @@ class PixelEditor {
 
   _floodFill(sx, sy) {
     const w = this.source.width, h = this.source.height;
-    const ctx = this.source.getContext('2d');
+    const ctx = this.source.getContext('2d', { willReadFrequently: true });
     const data = ctx.getImageData(0, 0, w, h);
     const px = data.data;
     const ti = (sx + sy * w) * 4;
@@ -1200,7 +900,7 @@ class PixelEditor {
   }
 
   _eyedrop(x, y) {
-    const ctx = this.source.getContext('2d');
+    const ctx = this.source.getContext('2d', { willReadFrequently: true });
     const d = ctx.getImageData(x, y, 1, 1).data;
     if (d[3] === 0) return;
     const hex = '#' + [d[0], d[1], d[2]].map(v => v.toString(16).padStart(2, '0')).join('');
@@ -1270,7 +970,7 @@ function getCurrentFrames() {
 }
 
 function getBackgroundItems() {
-  return SPRITE_CATALOG.backgrounds;
+  return LEVEL_CONFIGS.flatMap((level, i) => level.stripPaths.map((_, k) => ({ key: `${level.id}/${k + 1}`, label: `Livello ${i + 1}, area ${k + 1}` })));
 }
 
 function buildEntityTabs() {
@@ -1299,7 +999,7 @@ function buildSpriteGrid() {
   const cat = spriteState.activeCategory;
   let items;
   if (cat === 'backgrounds') {
-    items = getBackgroundItems().map(b => ({ key: b.id, label: b.label, path: b.path }));
+    items = getBackgroundItems();
   } else {
     items = getCurrentFrames() || [];
   }
@@ -1307,12 +1007,13 @@ function buildSpriteGrid() {
   for (const item of items) {
     const card = document.createElement('div');
     card.className = 'sp-card' +
-      (item.path === spriteState.editingPath ? ' selected' : '') +
-      (spriteState.overrides[item.path] ? ' overridden' : '');
+      (item.key === spriteState.editingKey ? ' selected' : '') +
+      (spriteState.overrides[item.key] ? ' overridden' : '');
 
     const img = document.createElement('img');
     img.className = 'sp-card-img';
-    img.src = spriteState.overrides[item.path] || item.path;
+    if (spriteState.overrides[item.key]) img.src = spriteState.overrides[item.key];
+    else originalSource(item.key).then((src) => { img.src = src; });
     img.alt = item.label;
     img.onerror = () => { img.style.opacity = '0.3'; };
 
@@ -1339,14 +1040,8 @@ function buildPalette() {
 }
 
 async function openSpriteEditor(item) {
-  spriteState.editingPath  = item.path;
-  spriteState.editingKey   = item.key || item.id;
+  spriteState.editingKey   = item.key;
   spriteState.editingLabel = item.label;
-  spriteState.originalSrc  = item.path;
-
-  // Refresh grid selection
-  document.querySelectorAll('.sp-card').forEach(c => c.classList.remove('selected'));
-  event?.currentTarget?.classList.add('selected');
   buildSpriteGrid(); // rerender to show selection
 
   const empty  = document.getElementById('sp-editor-empty');
@@ -1368,7 +1063,7 @@ async function openSpriteEditor(item) {
   pixelEditor.undoStack = [];
   pixelEditor.redoStack = [];
 
-  const src = spriteState.overrides[item.path] || item.path;
+  const src = spriteState.overrides[item.key] || await originalSource(item.key);
   await pixelEditor.loadFromURL(src);
 
   if (infoEl) infoEl.textContent = pixelEditor.imageSize;
@@ -1393,7 +1088,6 @@ async function removeSpriteOverride(path) {
 // ═══════════════════════════════════════════════════════
 
 const ENT_BAND_Y     = 180;
-const ENT_BAND_H     = 1050;
 const ENT_GAME_H     = 1440;
 const ENT_CANVAS_W   = 800;
 const ENT_CANVAS_H   = 200;
@@ -1404,15 +1098,6 @@ const ENT_ENEMY_TYPES = [
   { key: 'ragazzini_bulli',   label: 'Bulli',    color: '#f09a50' }
 ];
 
-// Defaults matching DEFAULT_CONFIG.collectibles in main.js
-const ENT_DEFAULT_COLLECTIBLES_L1 = [
-  { section: 0, x: 220,  y: 954 }, { section: 0, x: 520,  y: 928 },
-  { section: 0, x: 840,  y: 982 }, { section: 0, x: 1260, y: 950 },
-  { section: 1, x: 164,  y: 936 }, { section: 1, x: 604,  y: 990 },
-  { section: 1, x: 1084, y: 958 }, { section: 2, x: 28,   y: 984 },
-  { section: 2, x: 628,  y: 944 }, { section: 2, x: 1288, y: 970 }
-];
-
 const ent = {
   levelIndex:   0,
   sectionIndex: 0,
@@ -1421,9 +1106,12 @@ const ent = {
 };
 
 // Returns the world-space section width for a level
-function entSectionWidth(levelIndex) {
-  const srcH = LEVEL_CONFIGS[levelIndex]?.sourceSectionHeight || 341;
-  return Math.round(SOURCE_SECTION_WIDTH * ENT_BAND_H / srcH);
+function entSectionWidth(levelIndex, sectionIndex = ent.sectionIndex) {
+  return sectionWidth({ bandHeight: BAND_HEIGHT, segments: LEVEL_CONFIGS[levelIndex].segments }, sectionIndex);
+}
+
+function entScale(levelIndex, sectionIndex) {
+  return sectionScale({ bandHeight: BAND_HEIGHT, segments: LEVEL_CONFIGS[levelIndex].segments }, sectionIndex);
 }
 
 // Returns the mutable entity array for subTab
@@ -1441,12 +1129,11 @@ function entGetSection(levelIndex, sectionIndex, subTab) {
 
 // Game-Y of the terrain ground at a given world X (approximated from samples)
 function entGroundY(worldX, levelIndex, sectionIndex) {
-  const srcH  = LEVEL_CONFIGS[levelIndex]?.sourceSectionHeight || 341;
-  const scale = ENT_BAND_H / srcH;
+  const scale = entScale(levelIndex, sectionIndex);
   const srcX  = worldX / scale;
   const idx   = Math.round(clamp(srcX, 0, SOURCE_SECTION_WIDTH - 1) / 8);
   const samps = state.levels[levelIndex]?.terrainSamples?.[sectionIndex] || [];
-  const srcY  = samps[clamp(idx, 0, samps.length - 1)] || srcH * 0.85;
+  const srcY  = samps[clamp(idx, 0, samps.length - 1)] ?? 0;
   return ENT_BAND_Y + Math.round(srcY * scale);
 }
 
@@ -1463,13 +1150,15 @@ function renderEntCanvas() {
   const lv       = ent.levelIndex;
   const sec      = ent.sectionIndex;
   const secW     = entSectionWidth(lv);
-  const srcH     = LEVEL_CONFIGS[lv]?.sourceSectionHeight || 341;
-  const scale    = ENT_BAND_H / srcH;
+  const scale    = entScale(lv, sec);
 
   // Background strip
   const img = bgImages[lv]?.[sec];
   if (img?.naturalWidth) {
-    ctx.drawImage(img, 0, 0, cw, ch);
+    // Lo sfondo occupa la stessa fascia che ha nel gioco: stelle e nemici stanno dove li vedi
+    ctx.fillStyle = '#0a0618';
+    ctx.fillRect(0, 0, cw, ch);
+    ctx.drawImage(img, 0, ENT_BAND_Y / ENT_GAME_H * ch, cw, BAND_HEIGHT / ENT_GAME_H * ch);
   } else {
     ctx.fillStyle = '#0a0618';
     ctx.fillRect(0, 0, cw, ch);
@@ -1583,7 +1272,7 @@ function buildEntList() {
     rmBtn.title = 'Rimuovi';
     rmBtn.addEventListener('click', () => {
       const idx = allItems.indexOf(item);
-      if (idx >= 0) { allItems.splice(idx, 1); state.dirty = true; }
+      if (idx >= 0) { allItems.splice(idx, 1); markDirty(); }
       buildEntList();
       renderEntCanvas();
     });
@@ -1678,9 +1367,7 @@ function initEntityEditor() {
 
   // Save
   document.getElementById('ent-save-btn')?.addEventListener('click', async () => {
-    await saveToSQLiteAndLocalStorage();
-    const el = document.getElementById('ent-status');
-    if (el) { el.textContent = 'Salvato!'; setTimeout(() => { el.textContent = ''; }, 2000); }
+    await saveTerrain();
   });
 
   // Clear section
@@ -1690,27 +1377,23 @@ function initEntityEditor() {
     for (let i = arr.length - 1; i >= 0; i--) {
       if (Number(arr[i].section) === ent.sectionIndex) arr.splice(i, 1);
     }
-    if (arr.length < before) state.dirty = true;
+    if (arr.length < before) markDirty();
     buildEntList();
     renderEntCanvas();
   });
 
   // Reset to defaults
   document.getElementById('ent-reset-btn')?.addEventListener('click', () => {
-    if (!confirm('Resettare entità del livello corrente ai valori di default?')) return;
+    if (!confirm('Riportare stelle e nemici di questo livello a come erano all\'inizio?')) return;
     const level = state.levels[ent.levelIndex];
     if (!level) return;
-    if (ent.levelIndex === 0) {
-      level.collectibles = deepClone(ENT_DEFAULT_COLLECTIBLES_L1);
-    } else {
-      level.collectibles = [];
-    }
-    level.enemies = [];
-    state.dirty = true;
+    level.collectibles = deepClone(DEFAULT_LEVEL_DATA[ent.levelIndex].collectibles);
+    level.enemies = deepClone(DEFAULT_LEVEL_DATA[ent.levelIndex].enemies);
+    markDirty();
     buildEntList();
     renderEntCanvas();
     const el = document.getElementById('ent-status');
-    if (el) { el.textContent = 'Reset eseguito'; setTimeout(() => { el.textContent = ''; }, 2000); }
+    if (el) { el.textContent = 'Ripristinato: premi Salva per confermare'; setTimeout(() => { el.textContent = ''; }, 2000); }
   });
 
   // Canvas click: add or remove entity
@@ -1746,7 +1429,7 @@ function initEntityEditor() {
         allItems.push({ section: ent.sectionIndex, x: Math.round(worldX), type: ent.enemyType });
       }
     }
-    state.dirty = true;
+    markDirty();
     buildEntList();
     renderEntCanvas();
   });
@@ -1782,11 +1465,11 @@ function switchMainTab(tab) {
     panelTerrain?.classList.remove('panel-hidden');
     terrainCtrl?.classList.remove('panel-hidden');
     tabTerrain?.classList.add('active');
-    if (topbarDesc) topbarDesc.textContent = 'Terreno: disegna la linea verde. Buco: trascina per aprire un vuoto. Ripara buco: trascina sopra il vuoto per richiuderlo. Salva in localStorage oppure esporta il JSON che il gioco legge automaticamente.';
+    if (topbarDesc) topbarDesc.textContent = 'Terreno: disegna la linea verde. Vuoto: trascina per aprire un buco. Ripara buco: trascina sopra il vuoto per richiuderlo. Poi premi Salva nel gioco.';
   } else if (tab === 'entities') {
     panelEntities?.classList.remove('panel-hidden');
     tabEntities?.classList.add('active');
-    if (topbarDesc) topbarDesc.textContent = 'Entità: clicca sul canvas per aggiungere gemme o nemici. Clicca su un\'entità esistente per rimuoverla. Salva per esportare il JSON.';
+    if (topbarDesc) topbarDesc.textContent = 'Tocca lo sfondo per aggiungere una stella o un nemico, tocca un elemento per toglierlo. Poi premi Salva.';
     buildEntLevelTabs();
     buildEntSectionTabs();
     buildEntTypeTabs();
@@ -1795,7 +1478,7 @@ function switchMainTab(tab) {
   } else {
     panelSprites?.classList.remove('panel-hidden');
     tabSprites?.classList.add('active');
-    if (topbarDesc) topbarDesc.textContent = 'Visualizza, sostituisci e modifica pixel per pixel ogni sprite del gioco. Le modifiche vengono salvate localmente e caricate automaticamente dal gioco.';
+    if (topbarDesc) topbarDesc.textContent = 'Visualizza, sostituisci e modifica pixel per pixel ogni sprite del gioco. Il gioco usa subito i disegni salvati.';
     buildEntityTabs();
     buildSpriteGrid();
   }
@@ -1847,21 +1530,20 @@ function initSpriteEditor() {
 
   // Reset to original
   document.getElementById('pe-reset')?.addEventListener('click', async () => {
-    if (!spriteState.editingPath) return;
+    if (!spriteState.editingKey) return;
     if (!confirm('Ripristinare lo sprite originale? Le modifiche salvate verranno cancellate.')) return;
-    await removeSpriteOverride(spriteState.editingPath);
-    await pixelEditor?.loadFromURL(spriteState.originalSrc);
+    await removeSpriteOverride(spriteState.editingKey);
+    await pixelEditor?.loadFromURL(await originalSource(spriteState.editingKey));
     const infoEl = document.getElementById('pe-info');
     if (infoEl) infoEl.textContent = pixelEditor?.imageSize || '';
   });
 
   // Save current edit
   document.getElementById('pe-save')?.addEventListener('click', async () => {
-    if (!pixelEditor || !spriteState.editingPath) return;
+    if (!pixelEditor || !spriteState.editingKey) return;
     const dataURL = pixelEditor.toDataURL();
     if (!dataURL) return;
-    await saveSpriteOverride(spriteState.editingPath, dataURL);
-    setStatus('Sprite salvato');
+    await saveSpriteOverride(spriteState.editingKey, dataURL);
   });
 
   // Upload PNG replacement
@@ -1871,7 +1553,7 @@ function initSpriteEditor() {
     const reader = new FileReader();
     reader.onload = async (ev) => {
       const dataURL = ev.target.result;
-      if (!pixelEditor || !spriteState.editingPath) return;
+      if (!pixelEditor || !spriteState.editingKey) return;
       await pixelEditor.loadFromURL(dataURL);
       const infoEl = document.getElementById('pe-info');
       if (infoEl) infoEl.textContent = pixelEditor.imageSize;
@@ -1897,11 +1579,8 @@ function initSpriteEditor() {
 // ═══════════════════════════════════════════════════════
 
 async function init() {
-  const config = await loadEditorConfig();
-  if (config) {
-    applyConfigStripPaths(config);
-  }
-
+  showStorageMode();
+  await loadLevelFiles();
   for (let i = 0; i < LEVEL_CONFIGS.length; i++) {
     await loadBackgroundImages(i);
   }
@@ -1909,11 +1588,15 @@ async function init() {
   await loadInitialTerrain();
   setMode('terrain');
   setActiveLevel(0);
-  syncLevelView();
 
-  await loadOverridesFromServer();
+  await loadOverridesFromStorage();
   initSpriteEditor();
   initEntityEditor();
 }
 
-init();
+init().catch((error) => {
+  console.error(error);
+  setStatus('Non riesco a caricare l\'editor: controlla la connessione e ricarica la pagina');
+});
+
+window.addEventListener('beforeunload', (event) => { if (state.dirty) event.preventDefault(); });

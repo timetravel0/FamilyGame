@@ -1,0 +1,21 @@
+{
+  "name": "familygame",
+  "version": "1.7.0",
+  "private": true,
+  "type": "module",
+  "description": "Famiglia in Avventura: platform a pixel per bambini, sito statico",
+  "scripts": {
+    "art": "node tools/optimize-art.mjs",
+    "build": "node tools/build.mjs",
+    "dev": "node tools/serve.mjs project 3000",
+    "preview": "wrangler dev",
+    "test": "npm run build && node tests/smoke.mjs",
+    "test:all": "npm test && node tests/layout.mjs && node tests/bots.mjs",
+    "deploy": "npm test && wrangler deploy"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.57.0",
+    "sharp": "^0.35.6",
+    "wrangler": "^4.60.0"
+  }
+}
