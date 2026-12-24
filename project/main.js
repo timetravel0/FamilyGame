@@ -1,5 +1,5 @@
 import { audio } from './audio.js';
-import { assetUrl, drawFrame, loadFrames, loadImage, loadStrip, migrateOverrides } from './assets.js';
+import { SHEETS, assetUrl, drawFrame, loadFrames, loadImage, loadStrip, migrateOverrides, preload } from './assets.js';
 import { createUi } from './ui.js';
 import { load } from './storage.js';
 import { VERSION } from './version.js';
@@ -560,27 +560,6 @@ async function loadLevelStrip(levelIndex, section) {
   // Prima il cielo: quando c'è la scena l'area è completa
   if (level.farPaths[section]) skies[section] ||= await loadImage(level.farPaths[section]);
   strips[section] ||= await loadStrip(level.id, section, level.stripPaths[section], migrateOverrides(spriteEdits));
-}
-
-const loadLevelArt = (index) => Promise.all((levelDefinitions[index]?.stripPaths || []).map((_, section) => loadLevelStrip(index, section)));
-
-// Tappe: titolo -> resto del livello 1 e nemici -> livello 2 quando ci si avvicina.
-// Se una tappa fallisce non è grave: chi ne ha bisogno la richiede di nuovo (waitForAssets).
-function inBackground(promise) {
-  promise.catch(() => {});
-}
-
-function assetsReady() {
-  const level = getCurrentLevelDefinition();
-  return Boolean(levelBackgrounds.get(level.id)?.[game.currentSection] && ENEMIES.every((name) => enemySprites[name]?.ready));
-}
-
-let retryAt = 0;
-// Manca ancora qualcosa: lo si richiede, e di nuovo ogni 3 secondi se la rete non c'è
-function waitForAssets(t) {
-  if (t < retryAt) return;
-  retryAt = t + 3000;
-  inBackground(Promise.all([loadCast(ENEMIES, enemySprites), loadLevelArt(game.currentLevelIndex)]));
 }
 
 async function loadJson(path) {
@@ -1556,11 +1535,7 @@ function updateEnemies(dt, player) {
 }
 
 function drawWorld(t) {
-  // Finché l'area non è arrivata si vede la prima, già in memoria dal titolo
-  const level = getCurrentLevelDefinition();
-  const ready = levelBackgrounds.get(level.id)?.[game.currentSection];
-  const section = ready ? game.currentSection : 0;
-  paintArea(ready ? level : levelDefinitions[0], section, view.x / VIEW_SCALE, VIEW_SCALE, HUD_BOTTOM - GROUND_MARGIN * VIEW_SCALE);
+  paintArea(getCurrentLevelDefinition(), game.currentSection, view.x / VIEW_SCALE, VIEW_SCALE, HUD_BOTTOM - GROUND_MARGIN * VIEW_SCALE);
 
   drawCollectibleLayer(t);
   drawParty(t);
@@ -1570,11 +1545,6 @@ function drawWorld(t) {
 }
 
 function updateGame(dt) {
-  if (game.screen === GAME_SCREENS.PLAYING && !assetsReady()) {
-    waitForAssets(performance.now());
-    return;
-  }
-
   if (game.transition) {
     game.transition.progress += dt / game.transition.duration;
     if (game.transition.progress >= 1) game.transition = null;
@@ -1697,7 +1667,6 @@ function updateGame(dt) {
     if (game.currentSection < LEVEL_SEGMENTS.length - 1) {
       dissolveFromHere();
       placeFamilyAtSectionStart(game.currentSection + 1);
-      inBackground(loadLevelArt(game.currentLevelIndex + 1));
       showMessage(`Area ${game.currentSection + 1} di ${LEVEL_SEGMENTS.length}`);
       spawnText(game.cameraX + VIEW_WIDTH / 2, HEIGHT / 2, 'AVANTI!', palette.energy, 1.2);
       return;
@@ -1901,10 +1870,6 @@ function renderScene(t) {
       drawSparkles(t);
       drawBottomPanels();
       drawHUD();
-      if (!assetsReady()) {
-        ui.panel(190, 600, 700, 160, palette.hudLine);
-        ui.text('Un attimo, arrivo...', { x: 210, y: 620, w: 660, h: 120 }, { size: 60, align: 'center' });
-      }
       break;
 
     case GAME_SCREENS.PAUSED:
@@ -2048,32 +2013,52 @@ function loadFonts() {
   return Promise.race([Promise.all(wanted), new Promise((resolve) => setTimeout(resolve, 3000))]).catch(() => null);
 }
 
+const LOGO = './assets/ui/logo.webp';
+let configData = null;
+
+// Si comincia solo quando c'è tutto: nessuna attesa e nessuno scatto durante la partita.
 async function start() {
-  await loadEdits();
-  const [loadedConfig, logo] = await Promise.all([
-    loadJson('./assets/config.json'),
-    loadImage('./assets/ui/logo.webp'),
-    loadCast(FAMILY, sprites),
-    loadFonts()
-  ]);
-  logoImage = logo;
-  applyConfig(loadedConfig);
-  await loadLevelStrip(0, 0);
+  const bar = document.getElementById('load-bar');
+  const say = document.getElementById('load-text');
+  const again = document.getElementById('load-again');
+  const show = (k, text) => { bar.style.width = `${Math.round(k * 100)}%`; say.textContent = text; };
+  again.hidden = true;
+  try {
+    show(0, 'Arriva la famiglia');
+    if (!configData) {
+      await loadEdits();
+      configData = await loadJson('./assets/config.json');
+    }
+    const fonts = loadFonts();
+    applyConfig(configData);
+    const custom = migrateOverrides(spriteEdits);
+    const paths = [LOGO, ...SHEETS, ...levelDefinitions.flatMap((level) => [
+      ...level.farPaths, ...level.stripPaths.filter((_, i) => !custom[`${level.id}/${i + 1}`])])];
+    await preload(paths, (k) => show(k * 0.97, `Carico il gioco: ${Math.round(k * 100)}%`));
+    show(0.98, 'Quasi pronti');
+    [logoImage] = await Promise.all([
+      loadImage(LOGO), loadCast(FAMILY, sprites), loadCast(ENEMIES, enemySprites), fonts,
+      ...levelDefinitions.flatMap((level, index) => level.stripPaths.map((_, section) => loadLevelStrip(index, section)))
+    ]);
+  } catch (error) {
+    console.warn(error);
+    say.textContent = 'Non riesco a caricare il gioco. Controlla la connessione.';
+    again.hidden = false;
+    return;
+  }
+  begin();
+}
+
+function begin() {
   bindTouchControls();
   bindDpad();
   bindPauseButton();
   bindSwitchButton();
   resetGame();
   syncShell();
-  document.getElementById('loading')?.remove();
+  document.getElementById('loading').remove();
   requestAnimationFrame(render);
-  // Il titolo è già giocabile: il resto arriva mentre si sceglie l'eroe
-  requestAnimationFrame(() => inBackground(Promise.all([loadCast(ENEMIES, enemySprites), loadLevelArt(0)])));
 }
 
-start().catch((error) => {
-  console.error(error);
-  const box = document.getElementById('loading');
-  if (box) box.innerHTML = '<p>Non riesco a caricare il gioco.<br>Controlla la connessione.</p><button class="bar-btn" type="button">Riprova</button>';
-  box?.querySelector('button').addEventListener('click', () => window.location.reload());
-});
+document.getElementById('load-again').addEventListener('click', start);
+start();

@@ -28,7 +28,7 @@ export async function page(browser, { width = 390, height = 844, touch = true, e
     // Solo nel test: aggiunge in coda al modulo una finestra sullo stato interno. Il file su disco non cambia.
     await p.route('**/main.js', async (route) => {
       const response = await route.fetch();
-      const body = `${await response.text()}\n;window.__fg = { game, controls, ui, setControlState, setGameScreen, updateGame, confirmCharacterSelection, retry: retryFromArea, surf: getTerrainSurfaceAt, place: placeFamilyAt, loadLevel: loadLevelState, ready: assetsReady, scaleOf: (s) => sectionScale(getCurrentLevelDefinition(), s), get areas() { return LEVEL_SEGMENTS.length; } };`;
+      const body = `${await response.text()}\n;window.__fg = { game, controls, ui, setControlState, setGameScreen, updateGame, confirmCharacterSelection, retry: retryFromArea, surf: getTerrainSurfaceAt, place: placeFamilyAt, loadLevel: loadLevelState, ready: () => true, scaleOf: (s) => sectionScale(getCurrentLevelDefinition(), s), get areas() { return LEVEL_SEGMENTS.length; } };`;
       await route.fulfill({ response, body, headers: { ...response.headers(), 'content-length': String(Buffer.byteLength(body)) } });
     });
   }

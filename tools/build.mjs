@@ -33,7 +33,9 @@ const hash = crypto.createHash('sha256');
 for (const file of list(path.join(dist, 'assets'))) hash.update(path.relative(dist, file)).update(fs.readFileSync(file));
 const tag = hash.digest('hex').slice(0, 10);
 if (!source.includes("ASSET_TAG = ''")) fail('version.js non ha ASSET_TAG da compilare');
-fs.writeFileSync(path.join(dist, 'version.js'), source.replace("ASSET_TAG = ''", `ASSET_TAG = '${tag}'`));
+const sizes = Object.fromEntries(list(path.join(dist, 'assets')).filter((f) => f.endsWith('.webp')).map((f) => [`./${path.relative(dist, f).split(path.sep).join('/')}`, fs.statSync(f).size]));
+if (!source.includes('ASSET_SIZES = {}')) fail('version.js non ha ASSET_SIZES da compilare');
+fs.writeFileSync(path.join(dist, 'version.js'), source.replace("ASSET_TAG = ''", `ASSET_TAG = '${tag}'`).replace('ASSET_SIZES = {}', `ASSET_SIZES = ${JSON.stringify(sizes)}`));
 
 // Ogni modulo importato deve esserci davvero, e nessuna pagina deve chiamare altri siti
 for (const file of list(dist).filter((f) => /\.(js|html|css)$/.test(f))) {

@@ -18,10 +18,12 @@ const screen = (p) => p.evaluate(() => document.body.dataset.screen);
 const pixels = (p) => p.evaluate(() => { const c = Object.assign(document.createElement('canvas'), { width: 1080, height: 1440 }).getContext('2d', { willReadFrequently: true }); c.drawImage(document.getElementById('game'), 0, 0); const d = c.getImageData(0, 200, 1080, 900).data; const s = new Set(); for (let i = 0; i < d.length; i += 4004) s.add((d[i] >> 4) + ',' + (d[i + 1] >> 4) + ',' + (d[i + 2] >> 4)); return s.size; });
 const tap = async (x, y) => { const box = await phone.locator('#game').boundingBox(); await phone.touchscreen.tap(box.x + box.width * x / 1080, box.y + box.height * y / 1440); await sleep(250); };
 await phone.waitForSelector('#loading', { state: 'detached', timeout: 15000 });
+const before = bytes;
 check('il titolo si apre', await screen(phone) === 'titleScreen');
 check('il titolo è dipinto', await pixels(phone) > 40, `${await pixels(phone)} colori`);
 await sleep(1500);
-check('titolo e livello 1 sotto i 2 MB', bytes < 2e6, `${(bytes / 1e6).toFixed(2)} MB`);
+check('tutto il gioco sotto i 3,5 MB', bytes < 3.5e6, `${(bytes / 1e6).toFixed(2)} MB`);
+check('si parte con le immagini già caricate', bytes === before, `${bytes - before} byte dopo il titolo`);
 await tap(540, 1280);
 check('si sceglie il personaggio', await screen(phone) === 'characterSelect');
 await tap(540, 1255);
@@ -32,6 +34,21 @@ await phone.locator('#pause-btn').tap();
 await sleep(400);
 check('la pausa funziona', await screen(phone) === 'paused');
 check('nessun errore (gioco, tocco)', !phone.problems.length, phone.problems.join(' | '));
+
+// Rete che cade durante il caricamento: si spiega, si riprova, e ciò che c'era già non si riscarica
+const lost = await page(browser);
+let broken = true;
+const asked = [];
+await lost.route('**/assets/levels/*', (route) => { asked.push(route.request().url()); return broken && /sky-2-3/.test(route.request().url()) ? route.abort() : route.continue(); });
+await lost.goto(site.url);
+await lost.waitForSelector('#load-again:visible', { timeout: 15000 });
+check('se manca un\'immagine non si parte', await lost.locator('#loading').isVisible());
+broken = false;
+asked.length = 0;
+await lost.locator('#load-again').tap();
+await lost.waitForSelector('#loading', { state: 'detached', timeout: 15000 });
+check('Riprova riprende da dove era', asked.length === 1, `${asked.length} file richiesti`);
+await lost.context().close();
 
 // Computer, con la tastiera: livello 1 fino al 2, versione nel badge
 const desk = await page(browser, { width: 1280, height: 800, touch: false, expose: true });
