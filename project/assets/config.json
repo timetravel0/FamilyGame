@@ -107,6 +107,11 @@
         "./assets/levels/level-1-2.webp",
         "./assets/levels/level-1-3.webp"
       ],
+      "farPaths": [
+        "./assets/levels/sky-1-1.webp",
+        "./assets/levels/sky-1-2.webp",
+        "./assets/levels/sky-1-3.webp"
+      ],
       "segments": [
         { "sy": 0, "sh": 341, "ground": 298 },
         { "sy": 341, "sh": 341, "ground": 284 },
@@ -142,6 +147,12 @@
         "./assets/levels/level-2-2.webp",
         "./assets/levels/level-2-3.webp",
         "./assets/levels/level-2-4.webp"
+      ],
+      "farPaths": [
+        "./assets/levels/sky-2-1.webp",
+        "./assets/levels/sky-2-2.webp",
+        "./assets/levels/sky-2-3.webp",
+        "./assets/levels/sky-2-4.webp"
       ],
       "segments": [
         { "sy": 0, "sh": 288, "ground": 265 },

@@ -1,6 +1,6 @@
 // Genera da art/ (originali, mai modificati) gli asset leggeri in project/assets/.
 //   npm run art
-// Sfondi: WebP qualità 92 alla risoluzione originale. Sprite: quasi senza perdita. Logo: senza perdita.
+// Fondali: WebP dalle scene in art/scenes/. Sprite: quasi senza perdita. Logo: senza perdita.
 import fs from 'node:fs';
 import path from 'node:path';
 import sharp from 'sharp';
@@ -10,15 +10,14 @@ const art = (p) => path.join(root, 'art', p);
 const out = (p) => path.join(root, 'project/assets', p);
 for (const dir of ['levels', 'sprites', 'ui']) fs.mkdirSync(out(dir), { recursive: true });
 
-// Le righe dipinte hanno altezze diverse: i confini sono quelli del disegno.
-const LEVELS = {
-  'level-1': { file: 'level.png', rows: [[0, 341], [341, 341], [682, 342]] },
-  'level-2': { file: 'level2.png', rows: [[0, 288], [291, 236], [531, 234], [769, 255]] }
-};
-for (const [id, { file, rows }] of Object.entries(LEVELS)) {
-  for (const [i, [top, height]] of rows.entries()) {
-    await sharp(art(file)).extract({ left: 0, top, width: 1536, height }).removeAlpha()
-      .webp({ quality: 92, smartSubsample: true, effort: 6 }).toFile(out(`levels/${id}-${i + 1}.webp`));
+// Fondali: derivati ad alta risoluzione in art/scenes/ (come nascono: tools/scenes/README.md).
+// Hanno già un pixel per pixel di canvas, quindi qui si comprimono soltanto.
+for (const [level, areas] of [[1, 3], [2, 4]]) {
+  for (let area = 1; area <= areas; area++) {
+    await sharp(art(`scenes/scene-${level}-${area}.webp`))
+      .webp({ quality: 88, alphaQuality: 90, smartSubsample: true, effort: 6 }).toFile(out(`levels/level-${level}-${area}.webp`));
+    await sharp(art(`scenes/sky-${level}-${area}.webp`))
+      .webp({ quality: 88, smartSubsample: true, effort: 6 }).toFile(out(`levels/sky-${level}-${area}.webp`));
   }
 }
 

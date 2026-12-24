@@ -57,3 +57,31 @@ sopra la riga dipinta c'è solo una sfumatura, gli alberi finiscono con un tagli
 una fascia scura. Non basta: servono M2 e M3.
 
 ![Prima e dopo, stessi punti](bg-m1.webp)
+
+## M2: fondali ad alta risoluzione (v1.9.0)
+
+**Strada scelta: A, ingrandimento AI degli originali** (Real-ESRGAN), con in più ciò che l'inquadratura larga
+richiede e le righe dipinte non avevano: cime degli alberi, cielo, suolo. Tutto ricavato dai pixel originali;
+niente è generato da un testo. Provenienza pezzo per pezzo in `art/README.md`, comandi in `tools/scenes/README.md`.
+
+**Prova sull'area 1-1, prima di fare le altre.** Dati al modello così come sono, gli originali restano a
+quadretti: scambia la griglia dei pixel per un dettaglio. Sciogliendola prima con una sfocatura di 1 px il
+risultato è pittorico. Nei cartelli un secondo modello tiene le lettere più pulite: «A CASA È DOVE SIAMO INSIEME»,
+«AVVENTURA FAMIGLIA RICORDI SOGNI», «OGNI GIORNO UNA NUOVA AVVENTURA!», «BENVENUTI NEL NOSTRO QUARTIERE!»
+sono leggibili e corretti.
+
+![Prova: prima e dopo, dettaglio](bg-m2-prova.webp)
+
+| | M0 | M2 |
+|---|---|---|
+| Ingrandimento sul canvas | 3,07–4,49× | **1,0×** (scene 2688×1036, un pixel per pixel di canvas) |
+| Titolo + livello 1 | 1,49 MB | 1,86 MB (limite 2) |
+| Sito intero | 2,08 MB | 3,04 MB (limite 5) |
+| Fondale più pesante | 154 KB circa | 286 KB (limite 500) |
+
+- Il cielo è un'immagine a parte, dietro la scena: serve anche alla parallasse di M4.
+- Nell'area 2-2 c'erano tre quadratini di colore fuori posto già nel disegno: coperti con la collina accanto.
+- Le modifiche ai fondali fatte con l'editor continuano a funzionare: si ridisegna a 1536 px di larghezza,
+  altrimenti non entrerebbero nella memoria del browser.
+
+![Prima e dopo, stessi punti](bg-m2.webp)
