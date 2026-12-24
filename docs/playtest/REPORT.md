@@ -97,3 +97,43 @@ in verticale è comodo ovunque.
 
 **Residuo:** gli sprite hanno un alone di pixel bianchi (scontorno originale), più visibile
 ingranditi. È arte esistente: non l'ho toccata.
+
+## M3 — Un livello 1 che un bambino finisce (v1.3.0)
+
+Stessi bot, stessi 100 semi, prima e dopo (papà, primo tentativo, mai abilità):
+
+| Bot | Finisce prima | Finisce ora | Vite perse prima (su 3) | ora (su 5) | Stelle ora |
+|---|---|---|---|---|---|
+| bambino | 20% | **100%** | 2,4 | 0,1 | 6,9 su 10 |
+| distratto (ignora 1 pericolo su 3, reagisce tardi) | 12% | **88%** | 2,8 | 1,9 | 6,5 |
+| cieco (salti a caso) | 10% | **99%** | 2,8 | 1,2 | 6,2 |
+| corre | 27% | **100%** | 2,3 | 0,4 | 6,6 |
+| solo destra, mai salto | 0% | **0%** | 3,0 | 5,0 | 3,0 |
+
+Chi non salta non passa: il livello resta un gioco. Nessun bot prende tutte le stelle.
+Partite vere col multitouch: i cinque eroi finiscono il livello 1; Famiglia arriva alla vittoria.
+
+**Correzioni**
+- Bordo destro valido anche in salto; limite di movimento = larghezza dell'area.
+- Buca pari al vuoto dipinto (da 1724 a 323 unità) e terreno riallineato al disegno ovunque.
+- Chi cadeva e passava sotto il bordo opposto veniva riportato su: ora la parete ferma,
+  con un appiglio di 130 unità per i salti di poco corti.
+- Si rinasce in un punto con almeno 420 unità di rincorsa, 2 s di invulnerabilità lampeggiante.
+- Game over: `RIPROVA DALL'AREA n`, vite piene e stelle conservate.
+- Velocità: camminata 1580→950, corsa 2080→1450; in aria non si accelera più oltre il passo.
+- Livello 1: nemici al 60% della velocità, preavviso d'attacco ×1,6, posizioni fisse.
+- Stelle distribuite su tutte le aree e più grandi; quelle alte insegnano a saltare prima
+  del primo nemico, altre stanno sopra monete e cuori dipinti.
+- Tutte le stelle non chiudono più la partita. Conteggio per livello nella barra, 20 in totale.
+- La famiglia segue chi guida (prima camminava davanti e cadeva per prima, costando vite).
+- **Livello 2:** strisce ritagliate da `level2.png` dove finiscono davvero le righe dipinte
+  (288/236/234/255 px invece di 256 fissi). Nessun pixel ridisegnato. Ha di nuovo il suo terreno.
+
+![Gioco](m3-gioco.webp)
+![Tutte le aree](m3-aree.webp)
+
+**Residui**
+- I bot imitano un bambino, non lo sono: il ritmo va confermato con un bambino vero.
+- Il livello 2 non ha buche e ha un nemico per area: tutti i bot lo finiscono, anche chi non
+  salta (4 vite su 5). Prima l'area 4 non ne aveva nessuno: ne ho aggiunto uno di tipo esistente.
+  Renderlo più duro è una scelta di design, fattibile dall'editor.

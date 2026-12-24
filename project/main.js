@@ -1,6 +1,7 @@
 import { audio } from './audio.js';
 import { createUi } from './ui.js';
 import { VERSION } from './version.js';
+import { SOURCE_WIDTH, buildLevels, sectionScale, sectionWidth } from './level-data.js';
 
 const WIDTH = 1080;
 const HEIGHT = 1440;
@@ -36,106 +37,42 @@ const stars = Array.from({ length: 34 }, (_, i) => ({
   s: (i % 3) + 1
 }));
 
-const LEVEL_IMAGE_PATH = './level.png';
-const DEFAULT_LEVEL_SEGMENTS = [
-  { sy: 0, sh: 341 },
-  { sy: 341, sh: 341 },
-  { sy: 682, sh: 342 }
-];
-let LEVEL_SEGMENTS = DEFAULT_LEVEL_SEGMENTS.map((segment) => ({ ...segment }));
-const LEVEL_SOURCE_SECTION_WIDTH = 1536;
-let LEVEL_SOURCE_SECTION_HEIGHT = 341;
-const LEVEL_GROUND_SOURCE_Y = 287;
 const LEVEL_BAND_Y = 180;
-const DEFAULT_LEVEL_BAND_HEIGHT = 1050;
-let LEVEL_BAND_HEIGHT = DEFAULT_LEVEL_BAND_HEIGHT;
-let LEVEL_SCALE = LEVEL_BAND_HEIGHT / LEVEL_SOURCE_SECTION_HEIGHT;
-let LEVEL_SECTION_WIDTH = Math.round(LEVEL_SOURCE_SECTION_WIDTH * LEVEL_SCALE);
-let WORLD_WIDTH = LEVEL_SECTION_WIDTH * LEVEL_SEGMENTS.length;
-const SEGMENT_WIDTH = LEVEL_SECTION_WIDTH;
-let GROUND_Y = LEVEL_BAND_Y + Math.round(LEVEL_GROUND_SOURCE_Y * LEVEL_SCALE) + 50;
 const LEVEL_EDGE_SOLID_GRACE = 220;
-const DEFAULT_TERRAIN_PROFILES = [
-  [
-    { x: 0, y: 298 },
-    { x: 180, y: 298 },
-    { x: 360, y: 299 },
-    { x: 560, y: 299 },
-    { x: 720, y: 304 },
-    { x: 860, y: 309 },
-    { x: 1040, y: 311 },
-    { x: 1240, y: 304 },
-    { x: 1400, y: 298 },
-    { x: 1536, y: 297 }
-  ],
-  [
-    { x: 0, y: 299 },
-    { x: 180, y: 299 },
-    { x: 360, y: 300 },
-    { x: 540, y: 304 },
-    { x: 700, y: 311 },
-    { x: 860, y: 314 },
-    { x: 1020, y: 312 },
-    { x: 1180, y: 305 },
-    { x: 1340, y: 298 },
-    { x: 1536, y: 295 }
-  ],
-  [
-    { x: 0, y: 297 },
-    { x: 220, y: 297 },
-    { x: 420, y: 297 },
-    { x: 640, y: 299 },
-    { x: 840, y: 301 },
-    { x: 1020, y: 300 },
-    { x: 1220, y: 298 },
-    { x: 1380, y: 297 },
-    { x: 1536, y: 296 }
-  ]
-];
-const DEFAULT_TERRAIN_SOLID_SPANS = [
-  [
-    { from: 0, to: 1536 }
-  ],
-  [
-    { from: 0, to: 560 },
-    { from: 1120, to: 1536 }
-  ],
-  [
-    { from: 0, to: 1536 }
-  ]
-];
+const FOLLOW_GAP = 92;   // distanza tra i membri della famiglia in fila
+const LEDGE_GRAB = 130;  // salto arrivato un po' corto: ci si aggrappa comunque
+const RUN_UP = 420;      // spazio per la rincorsa davanti a un punto di ripartenza
+let LEVEL_SEGMENTS = [];
+let LEVEL_SECTION_WIDTH = 0;
+let START_LIVES = 5;
+let INVULNERABLE_SECONDS = 2;
+let terrainDefaults = null;
+let terrainEdits = null;
 const TERRAIN_STORAGE_KEY = 'familygame-terrain';
-
-let TERRAIN_PROFILES = DEFAULT_TERRAIN_PROFILES.map((section) => section.map((point) => ({ ...point })));
-let TERRAIN_SOLID_SPANS = DEFAULT_TERRAIN_SOLID_SPANS.map((section) => section.map((span) => ({ ...span })));
 
 const DEFAULT_CONFIG = {
   game: {
     title: 'Family Game',
     subtitle: 'Una storia di famiglia',
-    totalGems: 10,
     timerSeconds: 238,
     startMessage: 'Corri a destra e prendi le stelle',
-    startLives: 3,
+    startLives: 5,
+    invulnerableSeconds: 2,
     comboWindow: 2.5,
-    energyDepletionRate: 0.03,
-    energyRecoveryPerGem: 1,
-    energyLossOnFall: 1,
     winBonusMultiplier: 10,
     scoreMultiplier: 150,
     pickupOffsetMultiplier: 70,
-    pickupRadiusMultiplier: 75,
-    floatingTextOffsetMultiplier: 150
+    pickupRadiusMultiplier: 75
   },
   physics: {
     player: {
-      walkAccel: 1200,
-      runAccel: 1900,
-      walkMaxSpeed: 880,
-      runMaxSpeed: 1480,
+      walkAccel: 1500,
+      runAccel: 2100,
+      walkMaxSpeed: 950,
+      runMaxSpeed: 1450,
       drag: 0.86,
       airAccel: 1500,
-      airMaxSpeed: 2000,
+      airMaxSpeed: 1450,
       airDrag: 0.985,
       gravity: 4200,
       jumpVelocity: 2200,
@@ -167,196 +104,11 @@ const DEFAULT_CONFIG = {
     { dx: 156, dy: 4 },
     { dx: 128, dy: 22 },
     { dx: 172, dy: 6 }
-  ],
-  enemies: {
-    perSection: [2, 1, 2]
-  },
-  collectibles: [
-    { section: 0, x: 220, y: 954 },
-    { section: 0, x: 520, y: 928 },
-    { section: 0, x: 840, y: 982 },
-    { section: 0, x: 1260, y: 950 },
-    { section: 1, x: 164, y: 936 },
-    { section: 1, x: 604, y: 990 },
-    { section: 1, x: 1084, y: 958 },
-    { section: 2, x: 28, y: 984 },
-    { section: 2, x: 628, y: 944 },
-    { section: 2, x: 1288, y: 970 }
   ]
-};
-
-const characterMeta = {
-  dad: { speed: 1480 },
-  mom: { speed: 1460 },
-  kid: { speed: 1450 },
-  teen: { speed: 1455 }
 };
 
 let config = structuredClone(DEFAULT_CONFIG);
 let levelDefinitions = [];
-let loadedTerrainData = null;
-
-function cloneCollectibles(items, flipX = false) {
-  return items.map((item) => ({
-    section: Number(item.section) || 0,
-    x: flipX ? LEVEL_SOURCE_SECTION_WIDTH - (Number(item.x) || 0) : Number(item.x) || 0,
-    y: Number(item.y) || 0,
-    taken: false
-  }));
-}
-
-function normalizeLevelSegments(segments, fallbackSegments) {
-  const source = Array.isArray(segments) && segments.length ? segments : fallbackSegments;
-  return source.map((segment) => ({
-    sy: Math.max(0, Math.floor(Number(segment.sy) || 0)),
-    sh: Math.max(1, Math.floor(Number(segment.sh) || 1))
-  }));
-}
-
-function padLevelSections(sections, count, fallbackSectionFactory) {
-  const output = Array.isArray(sections) ? sections.map((section) => section) : [];
-  while (output.length < count) {
-    const seed = output[output.length - 1] || fallbackSectionFactory(output.length);
-    output.push(Array.isArray(seed) ? seed.map((point) => ({ ...point })) : seed);
-  }
-  return output.slice(0, count);
-}
-
-function normalizeLevelEntry(entry, fallback, index) {
-  const sourceCollectibles = Array.isArray(entry?.collectibles) && entry.collectibles.length
-    ? entry.collectibles
-    : fallback.collectibles;
-  const segments = normalizeLevelSegments(entry?.segments, fallback.segments);
-  const stripPaths = Array.isArray(entry?.stripPaths) && entry.stripPaths.length
-    ? entry.stripPaths
-    : fallback.stripPaths;
-  const terrainProfiles = padLevelSections(
-    Array.isArray(entry?.terrainProfiles) && entry.terrainProfiles.length
-      ? entry.terrainProfiles
-      : fallback.terrainProfiles,
-    segments.length,
-    (sectionIndex) => fallback.terrainProfiles[Math.min(sectionIndex, fallback.terrainProfiles.length - 1)]
-  );
-  const solidSpans = padLevelSections(
-    Array.isArray(entry?.solidSpans) && entry.solidSpans.length
-      ? entry.solidSpans
-      : fallback.solidSpans,
-    segments.length,
-    (sectionIndex) => fallback.solidSpans[Math.min(sectionIndex, fallback.solidSpans.length - 1)]
-  );
-  return {
-    id: entry?.id || `level-${index + 1}`,
-    title: entry?.title || `Livello ${index + 1}`,
-    subtitle: entry?.subtitle || (index === 0 ? 'Prima serie di schermate' : 'Nuova serie di schermate'),
-    stripPaths,
-    backgroundPath: stripPaths[0] || entry?.backgroundPath || fallback.backgroundPath || LEVEL_IMAGE_PATH,
-    bandHeight: Number(entry?.bandHeight) || fallback.bandHeight || DEFAULT_LEVEL_BAND_HEIGHT,
-    segments,
-    terrainProfiles: cloneTerrainProfiles(terrainProfiles),
-    solidSpans: cloneTerrainSpans(solidSpans),
-    collectibles: cloneCollectibles(sourceCollectibles, Boolean(entry?.mirrorCollectibles)),
-    enemyCounts: Array.isArray(entry?.enemyCounts) && entry.enemyCounts.length
-      ? entry.enemyCounts.map((value) => Math.max(0, Math.floor(Number(value) || 0)))
-      : (fallback.enemyCounts || []).slice(),
-    enemies: Array.isArray(entry?.enemies) && entry.enemies.length
-      ? entry.enemies.map(e => ({ section: Number(e.section) || 0, x: Number(e.x) || 0, type: String(e.type || 'banditi') }))
-      : undefined,
-    startMessage: entry?.startMessage || (index === 0 ? DEFAULT_CONFIG.game.startMessage : 'Livello 2: adesso si fa sul serio!'),
-  };
-}
-
-function buildLevelDefinitions(loadedConfig) {
-  const defaultSegments = DEFAULT_LEVEL_SEGMENTS.map((segment) => ({ ...segment }));
-  const terrainLevels = Array.isArray(loadedTerrainData?.levels) && loadedTerrainData.levels.length
-    ? loadedTerrainData.levels
-    : null;
-  const terrainFallbackForIndex = (index) => {
-    if (terrainLevels?.[index]) {
-      return terrainLevels[index];
-    }
-    const first = terrainLevels?.[0];
-    return first || {
-      terrainProfiles: cloneTerrainProfiles(TERRAIN_PROFILES),
-      solidSpans: cloneTerrainSpans(TERRAIN_SOLID_SPANS),
-      sourceSectionHeight: LEVEL_SOURCE_SECTION_HEIGHT
-    };
-  };
-  const fallbackLevel = {
-    backgroundPath: LEVEL_IMAGE_PATH,
-    stripPaths: [
-      './level_strip_0.png',
-      './level_strip_1.png',
-      './level_strip_2.png'
-    ],
-    bandHeight: DEFAULT_LEVEL_BAND_HEIGHT,
-    segments: defaultSegments,
-    terrainProfiles: terrainFallbackForIndex(0).terrainProfiles,
-    solidSpans: terrainFallbackForIndex(0).solidSpans,
-    collectibles: Array.isArray(loadedConfig?.collectibles) && loadedConfig.collectibles.length
-      ? loadedConfig.collectibles
-      : DEFAULT_CONFIG.collectibles,
-    enemyCounts: Array.isArray(loadedConfig?.enemies?.perSection) && loadedConfig.enemies.perSection.length
-      ? loadedConfig.enemies.perSection
-      : DEFAULT_CONFIG.enemies.perSection
-  };
-
-  const explicitLevels = Array.isArray(loadedConfig?.levels) && loadedConfig.levels.length
-    ? loadedConfig.levels
-    : null;
-
-  if (explicitLevels) {
-    return explicitLevels.map((entry, index) => normalizeLevelEntry(entry, fallbackLevel, index));
-  }
-
-  return [
-    normalizeLevelEntry({
-      id: 'level-1',
-      title: 'Livello 1',
-      subtitle: 'Prima serie di schermate',
-      backgroundPath: LEVEL_IMAGE_PATH,
-      stripPaths: [
-        './level_strip_0.png',
-        './level_strip_1.png',
-        './level_strip_2.png'
-      ],
-      bandHeight: DEFAULT_LEVEL_BAND_HEIGHT,
-      segments: defaultSegments,
-      terrainProfiles: terrainFallbackForIndex(0).terrainProfiles,
-      solidSpans: terrainFallbackForIndex(0).solidSpans,
-      collectibles: terrainFallbackForIndex(0).collectibles || fallbackLevel.collectibles,
-      enemyCounts: fallbackLevel.enemyCounts,
-      enemies: terrainFallbackForIndex(0).enemies,
-      startMessage: DEFAULT_CONFIG.game.startMessage
-    }, fallbackLevel, 0),
-    normalizeLevelEntry({
-      id: 'level-2',
-      title: 'Livello 2',
-      subtitle: 'Seconda serie di schermate',
-      backgroundPath: './level2_strip_0.png',
-      stripPaths: [
-        './level2_strip_0.png',
-        './level2_strip_1.png',
-        './level2_strip_2.png',
-        './level2_strip_3.png'
-      ],
-      bandHeight: Math.round(DEFAULT_LEVEL_BAND_HEIGHT * 256 / 341),
-      segments: [
-        { sy: 0, sh: 256 },
-        { sy: 256, sh: 256 },
-        { sy: 512, sh: 256 },
-        { sy: 768, sh: 256 }
-      ],
-      terrainProfiles: terrainFallbackForIndex(1).terrainProfiles,
-      solidSpans: terrainFallbackForIndex(1).solidSpans,
-      collectibles: terrainFallbackForIndex(1).collectibles || fallbackLevel.collectibles,
-      enemyCounts: fallbackLevel.enemyCounts,
-      enemies: terrainFallbackForIndex(1).enemies,
-      mirrorCollectibles: true,
-      startMessage: 'Livello 2: adesso si fa sul serio!'
-    }, fallbackLevel, 1)
-  ];
-}
-
 function spritePaths(name) {
   return {
     right: {
@@ -517,17 +269,13 @@ const game = {
   comboTimer: 0,
   comboWindow: 2.5,
   comboPulse: 0,
-  totalGems: 10,
   completed: false,
-  lives: 3,
-  energy: 10,
+  lives: 5,
   timer: 238,
   walkPhase: 0,
-  worldWidth: LEVEL_SECTION_WIDTH,
   cameraX: 0,
   currentLevelIndex: 0,
   currentSection: 0,
-  checkpointSection: 0,
   checkpointX: 220,
   jumpLock: false,
   jumpBuffer: 0,
@@ -565,10 +313,8 @@ let FALL_RESET_Y_OFFSET = 260;
 let FALL_RESET_Y = HEIGHT + 260; // Default, updated in applyConfig
 let SECTION_START_X = 220;
 let SECTION_END_X_OFFSET = 180;
-let SECTION_END_X = LEVEL_SECTION_WIDTH - 180; // Default, updated in applyConfig
-let SECTION_END_VISUAL_X = LEVEL_SECTION_WIDTH - 180;
+let SECTION_END_X = 0; // dipende dall'area
 let OVERLAY_FADE_SPEED = 4;
-let OVERLAY_MAX_ALPHA = 0.78;
 
 let formation = [];
 
@@ -591,46 +337,23 @@ function mergeConfig(loadedConfig) {
     formation: Array.isArray(loadedConfig.formation) && loadedConfig.formation.length
       ? loadedConfig.formation
       : DEFAULT_CONFIG.formation,
-    enemies: {
-      perSection: Array.isArray(loadedConfig.enemies?.perSection) && loadedConfig.enemies.perSection.length
-        ? loadedConfig.enemies.perSection
-        : DEFAULT_CONFIG.enemies.perSection
-    },
     levels: Array.isArray(loadedConfig.levels) && loadedConfig.levels.length
       ? loadedConfig.levels
-      : null,
-    collectibles: Array.isArray(loadedConfig.collectibles) && loadedConfig.collectibles.length
-      ? loadedConfig.collectibles
-      : DEFAULT_CONFIG.collectibles
+      : []
   };
-}
-
-async function loadConfig() {
-  try {
-    const res = await fetch('./assets/config.json', { cache: 'no-store' });
-    if (res.ok) {
-      return await res.json();
-    }
-  } catch {
-    // Keep local defaults when the config cannot be fetched.
-  }
-  return null;
 }
 
 function applyConfig(loadedConfig) {
   config = mergeConfig(loadedConfig);
-  game.totalGems = levelDefinitions.reduce((total, level) => total + (level.collectibles?.length || 0), 0) || Number(config.game.totalGems) || DEFAULT_CONFIG.game.totalGems;
-  game.lives = Number(config.game.startLives) || DEFAULT_CONFIG.game.startLives;
+  START_LIVES = Number(config.game.startLives) || DEFAULT_CONFIG.game.startLives;
+  INVULNERABLE_SECONDS = Number(config.game.invulnerableSeconds) || DEFAULT_CONFIG.game.invulnerableSeconds;
+  game.lives = START_LIVES;
   game.timer = Number(config.game.timerSeconds) || DEFAULT_CONFIG.game.timerSeconds;
   game.comboWindow = Number(config.game.comboWindow) || DEFAULT_CONFIG.game.comboWindow;
-  game.energyDepletionRate = Number(config.game.energyDepletionRate) || DEFAULT_CONFIG.game.energyDepletionRate;
-  game.energyRecoveryPerGem = Number(config.game.energyRecoveryPerGem) || DEFAULT_CONFIG.game.energyRecoveryPerGem;
-  game.energyLossOnFall = Number(config.game.energyLossOnFall) || DEFAULT_CONFIG.game.energyLossOnFall;
   game.winBonusMultiplier = Number(config.game.winBonusMultiplier) || DEFAULT_CONFIG.game.winBonusMultiplier;
   game.scoreMultiplier = Number(config.game.scoreMultiplier) || DEFAULT_CONFIG.game.scoreMultiplier;
   game.pickupOffsetMultiplier = Number(config.game.pickupOffsetMultiplier) || DEFAULT_CONFIG.game.pickupOffsetMultiplier;
   game.pickupRadiusMultiplier = Number(config.game.pickupRadiusMultiplier) || DEFAULT_CONFIG.game.pickupRadiusMultiplier;
-  game.floatingTextOffsetMultiplier = Number(config.game.floatingTextOffsetMultiplier) || DEFAULT_CONFIG.game.floatingTextOffsetMultiplier;
 
   // Applica fisica player
   PLAYER_WALK_ACCEL = Number(config.physics.player.walkAccel) || DEFAULT_CONFIG.physics.player.walkAccel;
@@ -655,10 +378,7 @@ function applyConfig(loadedConfig) {
   // Applica display
   SECTION_START_X = Number(config.display.sectionStartX) || DEFAULT_CONFIG.display.sectionStartX;
   SECTION_END_X_OFFSET = Number(config.display.sectionEndXOffset) || DEFAULT_CONFIG.display.sectionEndXOffset;
-  SECTION_END_X = LEVEL_SECTION_WIDTH - SECTION_END_X_OFFSET;
-  SECTION_END_VISUAL_X = SECTION_END_X;
   OVERLAY_FADE_SPEED = Number(config.display.overlayFadeSpeed) || DEFAULT_CONFIG.display.overlayFadeSpeed;
-  OVERLAY_MAX_ALPHA = Number(config.display.overlayMaxAlpha) || DEFAULT_CONFIG.display.overlayMaxAlpha;
 
   formation = config.characters.map((character, index) => {
     const defaultFormation = DEFAULT_CONFIG.formation[index] || DEFAULT_CONFIG.formation[0];
@@ -689,10 +409,9 @@ function applyConfig(loadedConfig) {
     stats: [6, 6, 5, 6]
   });
 
-  levelDefinitions = buildLevelDefinitions(config);
+  levelDefinitions = buildLevels(config, terrainDefaults, terrainEdits);
   game.levelCount = levelDefinitions.length;
-  game.totalGems = levelDefinitions.reduce((total, level) => total + (level.collectibles?.length || 0), 0) || Number(config.game.totalGems) || DEFAULT_CONFIG.game.totalGems;
-  game.currentLevelIndex = clamp(game.currentLevelIndex || 0, 0, Math.max(0, levelDefinitions.length - 1));
+  game.totalGems = levelDefinitions.reduce((total, level) => total + level.collectibles.length, 0);
 }
 
 // Testi volanti nel mondo (+1, COMBO, KO!): restano sempre dentro lo schermo.
@@ -728,14 +447,6 @@ function approach(value, target, delta) {
     return Math.min(value + delta, target);
   }
   return Math.max(value - delta, target);
-}
-
-function cloneTerrainProfiles(profiles) {
-  return profiles.map((section) => section.map((point) => ({ x: point.x, y: point.y })));
-}
-
-function cloneTerrainSpans(spans) {
-  return spans.map((section) => section.map((span) => ({ from: span.from, to: span.to })));
 }
 
 function dist2(a, b) {
@@ -950,144 +661,24 @@ async function loadLevelBackgrounds() {
   }));
 }
 
-function normalizeTerrainSectionData(data, fallbackProfiles, fallbackSpans, sourceHeight = LEVEL_SOURCE_SECTION_HEIGHT) {
-  const sections = Array.isArray(data?.terrainProfiles)
-    ? data.terrainProfiles
-    : Array.isArray(data?.profiles)
-      ? data.profiles
-      : [];
-  const spans = Array.isArray(data?.solidSpans) ? data.solidSpans : Array.isArray(data?.gaps) ? data.gaps : [];
-
-  const normalizedProfiles = Array.from({ length: LEVEL_SEGMENTS.length }, (_, index) => {
-    const section = Array.isArray(sections[index]) ? sections[index] : [];
-    const points = section.map((point) => ({
-      x: clamp(Number(point.x) || 0, 0, LEVEL_SOURCE_SECTION_WIDTH),
-      y: clamp(Number(point.y) || sourceHeight, 0, sourceHeight)
-    }));
-    if (!points.length) {
-      return cloneTerrainProfiles([fallbackProfiles[index] || fallbackProfiles[0]])[0];
-    }
-    points.sort((a, b) => a.x - b.x);
-    if (points[0].x !== 0) {
-      points.unshift({ x: 0, y: points[0].y });
-    }
-    if (points[points.length - 1].x !== LEVEL_SOURCE_SECTION_WIDTH) {
-      points.push({ x: LEVEL_SOURCE_SECTION_WIDTH, y: points[points.length - 1].y });
-    }
-    return points;
-  });
-
-  const normalizedSpans = Array.from({ length: LEVEL_SEGMENTS.length }, (_, index) => {
-    const section = Array.isArray(spans[index]) ? spans[index] : [];
-    const merged = section
-      .map((span) => ({
-        from: clamp(Number(span.from) || 0, 0, LEVEL_SOURCE_SECTION_WIDTH),
-        to: clamp(Number(span.to) || 0, 0, LEVEL_SOURCE_SECTION_WIDTH)
-      }))
-      .filter((span) => span.to > span.from)
-      .sort((a, b) => a.from - b.from);
-    const output = [];
-    for (const span of merged) {
-      const last = output[output.length - 1];
-      if (last && span.from <= last.to) {
-        last.to = Math.max(last.to, span.to);
-      } else {
-        output.push({ ...span });
-      }
-    }
-    return output;
-  });
-
-  return {
-    terrainProfiles: normalizedProfiles,
-    solidSpans: normalizedSpans
-  };
-}
-
-function normalizeTerrainData(data) {
-  if (Array.isArray(data?.levels) && data.levels.length) {
-    return {
-      levels: data.levels.map((level, index) => {
-        const sourceHeight = Number(level?.sourceSectionHeight) || Number(level?.segments?.[0]?.sh) || LEVEL_SOURCE_SECTION_HEIGHT;
-        const fallbackProfiles = cloneTerrainProfiles(DEFAULT_TERRAIN_PROFILES);
-        const fallbackSpans = cloneTerrainSpans(DEFAULT_TERRAIN_SOLID_SPANS);
-        const normalized = normalizeTerrainSectionData(level, fallbackProfiles, fallbackSpans, sourceHeight);
-        return {
-          id: level?.id || `level-${index + 1}`,
-          backgroundPath: level?.backgroundPath || null,
-          sourceSectionHeight: sourceHeight,
-          terrainProfiles: normalized.terrainProfiles,
-          solidSpans: normalized.solidSpans,
-          collectibles: Array.isArray(level?.collectibles) ? level.collectibles.map(c => ({ ...c })) : undefined,
-          enemies: Array.isArray(level?.enemies) ? level.enemies.map(e => ({ ...e })) : undefined
-        };
-      })
-    };
-  }
-
-  const fallbackProfiles = cloneTerrainProfiles(DEFAULT_TERRAIN_PROFILES);
-  const fallbackSpans = cloneTerrainSpans(DEFAULT_TERRAIN_SOLID_SPANS);
-  const normalized = normalizeTerrainSectionData(data, fallbackProfiles, fallbackSpans, LEVEL_SOURCE_SECTION_HEIGHT);
-  return {
-    terrainProfiles: normalized.terrainProfiles,
-    solidSpans: normalized.solidSpans
-  };
-}
-
-function applyTerrainData(data) {
-  const normalized = normalizeTerrainData(data);
-  loadedTerrainData = normalized;
-  if (Array.isArray(normalized.levels) && normalized.levels.length) {
-    TERRAIN_PROFILES = cloneTerrainProfiles(normalized.levels[0].terrainProfiles);
-    TERRAIN_SOLID_SPANS = cloneTerrainSpans(normalized.levels[0].solidSpans);
-    return;
-  }
-  TERRAIN_PROFILES = cloneTerrainProfiles(normalized.terrainProfiles);
-  TERRAIN_SOLID_SPANS = cloneTerrainSpans(normalized.solidSpans);
+async function loadJson(path) {
+  const response = await fetch(path);
+  if (!response.ok) throw new Error(`${path}: ${response.status}`);
+  return response.json();
 }
 
 async function loadTerrainData() {
-  // Priority 1: Try loading from SQLite via API
+  terrainDefaults = await loadJson('./assets/terrain.json');
+  // Priorità alle modifiche fatte con l'editor
   try {
     const response = await fetch('/api/terrain', { cache: 'no-store' });
-    if (response.ok) {
-      const terrainData = await response.json();
-      if (terrainData) {
-        applyTerrainData(terrainData);
-        console.log('Terrain loaded from SQLite');
-        return;
-      }
-    }
-  } catch (error) {
-    // SQLite API not available, fall through to localStorage
-    console.log('SQLite not available, falling back to localStorage');
-  }
-
-  // Priority 2: Try loading from localStorage
-  const fromStorage = window.localStorage.getItem(TERRAIN_STORAGE_KEY);
-  if (fromStorage) {
+    if (response.ok) terrainEdits = await response.json();
+  } catch { /* nessun server */ }
+  if (!terrainEdits) {
     try {
-      applyTerrainData(JSON.parse(fromStorage));
-      console.log('Terrain loaded from localStorage');
-      return;
-    } catch {
-      // Ignore malformed local edits.
-    }
+      terrainEdits = JSON.parse(window.localStorage.getItem(TERRAIN_STORAGE_KEY));
+    } catch { /* salvataggio illeggibile: si gioca coi dati originali */ }
   }
-
-  // Priority 3: Fallback to terrain.json asset file
-  try {
-    const response = await fetch('./assets/terrain.json', { cache: 'no-store' });
-    if (response.ok) {
-      applyTerrainData(await response.json());
-      console.log('Terrain loaded from assets/terrain.json');
-      return;
-    }
-  } catch {
-    // Ignore fetch errors and keep defaults.
-  }
-
-  console.log('Using default terrain');
 }
 
 function getSpriteFrame(sprite, member) {
@@ -1124,9 +715,6 @@ function getSpriteFrame(sprite, member) {
 }
 
 function sampleTerrainSourceY(profile, sourceX) {
-  if (!profile.length) {
-    return LEVEL_GROUND_SOURCE_Y;
-  }
   const clampedX = clamp(sourceX, profile[0].x, profile[profile.length - 1].x);
   for (let i = 1; i < profile.length; i++) {
     const prev = profile[i - 1];
@@ -1140,174 +728,66 @@ function sampleTerrainSourceY(profile, sourceX) {
   return profile[profile.length - 1].y;
 }
 
-function getTerrainSurfaceAt(localX, sectionIndex = game.currentSection) {
-  const clampedSection = clamp(sectionIndex, 0, TERRAIN_PROFILES.length - 1);
-  const sourceX = localX / LEVEL_SCALE;
-  const solidSpan = TERRAIN_SOLID_SPANS[clampedSection] || [];
-  const supported = solidSpan.some((span) => sourceX >= span.from && sourceX <= span.to);
-  if (!supported) {
-    if (sourceX >= LEVEL_SOURCE_SECTION_WIDTH - LEVEL_EDGE_SOLID_GRACE) {
-      const sourceY = sampleTerrainSourceY(TERRAIN_PROFILES[clampedSection], LEVEL_SOURCE_SECTION_WIDTH - 1);
-      return LEVEL_BAND_Y + Math.round(sourceY * LEVEL_SCALE);
-    }
+function getTerrainSurfaceAt(localX, section = game.currentSection) {
+  const level = getCurrentLevelDefinition();
+  const scale = sectionScale(level, section);
+  const sourceX = localX / scale;
+  // Oltre i bordi vale l'ultimo punto: ai lati di un'area non si cade mai
+  const probe = clamp(sourceX, 0, SOURCE_WIDTH);
+  const nearEnd = sourceX >= SOURCE_WIDTH - LEVEL_EDGE_SOLID_GRACE;
+  if (!nearEnd && !level.solidSpans[section].some((span) => probe >= span.from && probe <= span.to)) {
     return null;
   }
-  const sourceY = sampleTerrainSourceY(TERRAIN_PROFILES[clampedSection], sourceX);
-  return LEVEL_BAND_Y + Math.round(sourceY * LEVEL_SCALE);
+  return LEVEL_BAND_Y + Math.round(sampleTerrainSourceY(level.terrainProfiles[section], probe) * scale);
 }
 
-function getTerrainYAt(localX, sectionIndex = game.currentSection) {
-  const surfaceY = getTerrainSurfaceAt(localX, sectionIndex);
-  return surfaceY ?? (LEVEL_BAND_Y + Math.round(LEVEL_GROUND_SOURCE_Y * LEVEL_SCALE) + 50);
+function getTerrainYAt(localX, section = game.currentSection) {
+  const level = getCurrentLevelDefinition();
+  return getTerrainSurfaceAt(localX, section)
+    ?? LEVEL_BAND_Y + Math.round(sampleTerrainSourceY(level.terrainProfiles[section], localX / sectionScale(level, section)) * sectionScale(level, section));
 }
 
 function getCurrentLevelDefinition(levelIndex = game.currentLevelIndex) {
   return levelDefinitions[clamp(levelIndex, 0, Math.max(0, levelDefinitions.length - 1))] || null;
 }
 
-function applyLevelLayout(level) {
-  if (!level) {
-    return;
-  }
-  LEVEL_BAND_HEIGHT = Number(level.bandHeight) || DEFAULT_LEVEL_BAND_HEIGHT;
-  LEVEL_SEGMENTS = normalizeLevelSegments(level.segments, DEFAULT_LEVEL_SEGMENTS);
-  LEVEL_SOURCE_SECTION_HEIGHT = LEVEL_SEGMENTS[0]?.sh || 341;
-  LEVEL_SCALE = LEVEL_BAND_HEIGHT / LEVEL_SOURCE_SECTION_HEIGHT;
-  LEVEL_SECTION_WIDTH = Math.round(LEVEL_SOURCE_SECTION_WIDTH * LEVEL_SCALE);
-  WORLD_WIDTH = LEVEL_SECTION_WIDTH * LEVEL_SEGMENTS.length;
-  GROUND_Y = LEVEL_BAND_Y + Math.round(LEVEL_GROUND_SOURCE_Y * LEVEL_SCALE) + 50;
-  SECTION_END_X = LEVEL_SECTION_WIDTH - SECTION_END_X_OFFSET;
-  SECTION_END_VISUAL_X = SECTION_END_X;
-  game.worldWidth = WORLD_WIDTH;
-}
-
-function applyLevelTerrain(level) {
-  if (!level) {
-    return;
-  }
-  TERRAIN_PROFILES = cloneTerrainProfiles(level.terrainProfiles || DEFAULT_TERRAIN_PROFILES);
-  TERRAIN_SOLID_SPANS = cloneTerrainSpans(level.solidSpans || DEFAULT_TERRAIN_SOLID_SPANS);
-}
-
-function seedCollectibles() {
+// Larghezza dell'area e bordo destro dipendono dall'area in cui ci si trova.
+function applySectionLayout(section) {
   const level = getCurrentLevelDefinition();
-  game.collectibles = (level?.collectibles || config.collectibles).map((item) => ({
-    section: Number(item.section) || 0,
-    x: Number(item.x) || 0,
-    y: Number(item.y) || 0,
-    taken: false
-  }));
-}
-
-function randomRange(min, max) {
-  return min + Math.random() * Math.max(0, max - min);
-}
-
-function findEnemySpawnX(sectionIndex, minDistanceFromStart = 900) {
-  const safeMinX = Math.max(minDistanceFromStart, 0);
-  const safeMaxX = Math.max(safeMinX, SECTION_END_X - 60);
-  for (let attempt = 0; attempt < 80; attempt++) {
-    const candidateX = randomRange(safeMinX, safeMaxX);
-    if (getTerrainSurfaceAt(candidateX, sectionIndex) !== null) {
-      return candidateX;
-    }
-  }
-
-  for (let x = safeMinX; x <= safeMaxX; x += 8) {
-    if (getTerrainSurfaceAt(x, sectionIndex) !== null) {
-      return x;
-    }
-  }
-
-  return safeMaxX;
+  LEVEL_SECTION_WIDTH = sectionWidth(level, section);
+  SECTION_END_X = LEVEL_SECTION_WIDTH - SECTION_END_X_OFFSET;
 }
 
 function seedEnemies() {
   const level = getCurrentLevelDefinition();
-
-  // Se il livello ha un posizionamento esplicito dei nemici, usalo
-  const explicitEnemies = Array.isArray(level?.enemies) && level.enemies.length ? level.enemies : null;
-  if (explicitEnemies) {
-    game.enemies = explicitEnemies.map((def) => {
-      const type = ENEMY_TYPES.find(t => t.key === def.type) || ENEMY_TYPES[0];
-      const section = Number(def.section) || 0;
-      const x = Math.max(0, Number(def.x) || 0);
-      const dir = Math.random() < 0.5 ? -1 : 1;
-      return {
-        section, x, y: getTerrainYAt(x, section),
-        vx: 0, dir, facing: dir,
-        speed: type.speed + section * 18,
-        sprite: type.sprite, scale: type.scale,
-        bobPhase: Math.random() * 6,
-        grounded: true,
-        type: type.key, typeLabel: type.label,
-        attackWindup: type.attackWindup,
-        attackDuration: type.attackDuration,
-        attackCooldownMax: type.attackCooldown,
-        attackImpactAt: type.attackImpactAt,
-        attackKnockback: type.attackKnockback,
-        aggroRange: type.aggroRange,
-        patrolMin: Math.max(SECTION_START_X, x - 800),
-        patrolMax: Math.min(SECTION_END_X, x + 800),
-        hitRadius: type.hitRadius,
-        attackRange: type.hitRadius + 54,
-        attackCooldown: 0, attackTimer: 0, attackLock: false,
-        damageDealt: false, action: 'idle', defeated: false, stunTimer: 0
-      };
-    });
-    return;
-  }
-
-  const enemyCounts = level?.enemyCounts || config.enemies?.perSection || DEFAULT_CONFIG.enemies.perSection;
-  const perSection = Array.from({ length: LEVEL_SEGMENTS.length }, (_, index) => {
-    const value = enemyCounts?.[index];
-    const fallback = DEFAULT_CONFIG.enemies.perSection[index] ?? 0;
-    return Number.isFinite(Number(value)) ? Math.max(0, Math.floor(Number(value))) : fallback;
+  game.enemies = level.enemies.filter((def) => def.section < level.segments.length).map((def) => {
+    const type = ENEMY_TYPES.find((entry) => entry.key === def.type) || ENEMY_TYPES[0];
+    const end = sectionWidth(level, def.section) - SECTION_END_X_OFFSET;
+    const x = clamp(def.x, SECTION_START_X, end);
+    const dir = Math.random() < 0.5 ? -1 : 1;
+    return {
+      section: def.section, x, y: getTerrainYAt(x, def.section),
+      vx: 0, dir, facing: dir,
+      speed: (type.speed + def.section * 18) * level.enemyPace,
+      sprite: type.sprite, scale: type.scale,
+      bobPhase: Math.random() * 6,
+      grounded: true,
+      type: type.key,
+      attackDuration: type.attackImpactAt + (type.attackDuration - type.attackImpactAt) * level.enemyWindup,
+      attackCooldownMax: type.attackCooldown * level.enemyWindup,
+      attackImpactAt: type.attackImpactAt,
+      attackKnockback: type.attackKnockback,
+      aggroRange: type.aggroRange,
+      patrolMin: Math.max(SECTION_START_X + 400, x - 800),
+      patrolMax: Math.min(end, x + 800),
+      minX: 140,
+      maxX: end + 40,
+      hitRadius: type.hitRadius,
+      attackRange: type.hitRadius + 54,
+      attackCooldown: 0, attackTimer: 0,
+      damageDealt: false, action: 'idle', defeated: false, stunTimer: 0
+    };
   });
-
-  const enemies = [];
-  for (let section = 0; section < perSection.length; section++) {
-    for (let i = 0; i < perSection[section]; i++) {
-      const type = ENEMY_TYPES[Math.floor(Math.random() * ENEMY_TYPES.length)];
-      const x = findEnemySpawnX(section, 900);
-      const dir = Math.random() < 0.5 ? -1 : 1;
-      const speedBase = type.speed + section * 18 + i * 10;
-      enemies.push({
-        section,
-        x,
-        y: getTerrainYAt(x, section),
-        vx: 0,
-        dir,
-        facing: dir,
-        speed: speedBase,
-        sprite: type.sprite,
-        scale: type.scale,
-        bobPhase: Math.random() * 6,
-        grounded: true,
-        type: type.key,
-        typeLabel: type.label,
-        attackWindup: type.attackWindup,
-        attackDuration: type.attackDuration,
-        attackCooldownMax: type.attackCooldown,
-        attackImpactAt: type.attackImpactAt,
-        attackKnockback: type.attackKnockback,
-        aggroRange: type.aggroRange,
-        patrolMin: Math.max(900, x - 320),
-        patrolMax: Math.min(SECTION_END_X, x + 320),
-        hitRadius: type.hitRadius,
-        attackRange: type.hitRadius + 54,
-        attackCooldown: 0,
-        attackTimer: 0,
-        attackLock: false,
-        damageDealt: false,
-        action: 'idle',
-        defeated: false,
-        stunTimer: 0
-      });
-    }
-  }
-
-  game.enemies = enemies;
 }
 
 function updateCamera() {
@@ -1411,6 +891,7 @@ function createFamilyMember(def, x, sectionIndex, index) {
     y: getTerrainYAt(x, sectionIndex),
     vx: 0,
     vy: 0,
+    airX: x,
     grounded: true,
     coyoteTimer: 0,
     facing: 1,
@@ -1421,80 +902,88 @@ function createFamilyMember(def, x, sectionIndex, index) {
   };
 }
 
-function respawnFamilyAtCheckpoint() {
-  game.currentSection = game.checkpointSection;
-  const checkpointX = game.checkpointX;
-  game.family[0].x = checkpointX;
-  game.family[0].y = getTerrainYAt(checkpointX, game.currentSection);
-  game.family[0].vx = 0;
-  game.family[0].vy = 0;
-  game.family[0].grounded = true;
-  game.family[0].coyoteTimer = 0;
-  game.family[0].facing = 1;
-
-  for (let i = 1; i < game.family.length; i++) {
-    const member = game.family[i];
-    const def = getActiveFormation()[i];
-    member.x = checkpointX + def.dx;
-    const surface = getTerrainSurfaceAt(member.x, game.currentSection);
-    if (surface === null) {
-      member.x = checkpointX;
-    }
-    member.y = getTerrainYAt(member.x, game.currentSection) + (member.groundOffset || 0);
-    member.vx = 0;
-    member.vy = 0;
-    member.grounded = true;
-    member.coyoteTimer = 0;
-    member.facing = 1;
-  }
-
-  updateCamera();
+// Si rinasce sull'ultimo punto sicuro: a terra, con spazio per la rincorsa e un attimo di tregua.
+function placeFamilyAt(x, section) {
+  game.currentSection = section;
+  applySectionLayout(section);
+  const activeFormation = getActiveFormation();
+  const order = game.family.map((member) => member.sprite);
+  game.family = activeFormation.map((def, index) => createFamilyMember(def, clamp(x - index * FOLLOW_GAP, 140, SECTION_END_X), section, index));
+  // chi era in testa resta in testa
+  if (order.length === game.family.length) game.family.sort((a, b) => order.indexOf(a.sprite) - order.indexOf(b.sprite));
+  game.family.forEach((member, i) => { member.x = clamp(x - i * FOLLOW_GAP, 140, SECTION_END_X); member.y = getTerrainYAt(member.x, section); });
   game.jumpLock = false;
   game.jumpBuffer = 0;
-  game.lastCheckpointSoundX = checkpointX;
+  game.dashTimer = 0;
+  updateCamera();
+}
+
+function respawnFamilyAtCheckpoint() {
+  placeFamilyAt(game.checkpointX, game.currentSection);
+  game.enemyHitCooldown = INVULNERABLE_SECONDS;
+  game.lastCheckpointSoundX = game.checkpointX;
   showMessage('Riprova con un salto');
 }
 
-function placeFamilyAtSectionStart(sectionIndex) {
-  const activeFormation = getActiveFormation();
-  game.currentSection = sectionIndex;
-  game.checkpointSection = sectionIndex;
-  game.checkpointX = SECTION_START_X;
-  game.family = activeFormation.map((def, index) => createFamilyMember(def, SECTION_START_X + def.dx, sectionIndex, index));
-  updateCamera();
+// Un punto è sicuro se davanti c'è terreno per la rincorsa e dietro non c'è il vuoto.
+function isSafeCheckpoint(x) {
+  for (let d = -120; d <= RUN_UP; d += 40) {
+    if (getTerrainSurfaceAt(x + d) === null) return false;
+  }
+  return true;
 }
 
-function loadLevelState(levelIndex, sectionIndex = 0) {
-  const level = getCurrentLevelDefinition(levelIndex);
-  if (!level) {
-    return;
-  }
-  game.currentLevelIndex = clamp(levelIndex, 0, Math.max(0, levelDefinitions.length - 1));
-  applyLevelLayout(level);
-  applyLevelTerrain(level);
-  game.currentSection = sectionIndex;
-  game.checkpointSection = sectionIndex;
-  game.checkpointX = SECTION_START_X;
-  game.levelTitle = level.title;
-  game.levelSubtitle = level.subtitle;
-  showMessage(level.startMessage || config.game.startMessage || DEFAULT_CONFIG.game.startMessage, 3);
-  game.levelBackgroundPath = level.backgroundPath || LEVEL_IMAGE_PATH;
-  placeFamilyAtSectionStart(sectionIndex);
-  seedCollectibles();
+// Dopo il game over si riparte dall'inizio dell'area raggiunta, con le stelle già prese.
+function retryFromArea() {
+  game.lives = START_LIVES;
+  game.timer = Math.max(game.timer, Number(config.game.timerSeconds) / 2);
+  game.combo = 0;
+  game.comboTimer = 0;
+  game.particles = [];
+  game.shockwave = null;
+  game.abilityCooldown = 0;
+  game.gameOverReason = '';
+  placeFamilyAtSectionStart(game.currentSection);
   seedEnemies();
+  game.enemyHitCooldown = INVULNERABLE_SECONDS;
+  setGameScreen(GAME_SCREENS.PLAYING);
+  showMessage(`Riparti dall'area ${game.currentSection + 1}`);
+}
+
+function loseLife(player) {
+  game.lives -= 1;
+  spawnText(player.x, player.y - 100, 'OOPS!', palette.heart);
+  audio.fall();
+  if (game.lives > 0) return false;
+  game.gameOverReason = 'lives';
+  setGameScreen(GAME_SCREENS.GAMEOVER);
+  return true;
+}
+
+function placeFamilyAtSectionStart(sectionIndex) {
+  game.checkpointX = SECTION_START_X;
+  placeFamilyAt(SECTION_START_X, sectionIndex);
+}
+
+function loadLevelState(levelIndex) {
+  game.currentLevelIndex = clamp(levelIndex, 0, levelDefinitions.length - 1);
+  const level = getCurrentLevelDefinition();
+  LEVEL_SEGMENTS = level.segments;
+  placeFamilyAtSectionStart(0);
+  game.collectibles = level.collectibles.map((item) => ({ ...item, taken: false }));
+  seedEnemies();
+  showMessage(level.startMessage, 3);
 }
 
 function advanceToNextLevel() {
-  const nextLevelIndex = game.currentLevelIndex + 1;
-  if (nextLevelIndex >= levelDefinitions.length) {
+  if (game.currentLevelIndex + 1 >= levelDefinitions.length) {
     game.completed = true;
     setGameScreen(GAME_SCREENS.WIN);
-    return false;
+    return;
   }
-
-  loadLevelState(nextLevelIndex, 0);
+  loadLevelState(game.currentLevelIndex + 1);
+  game.lives = Math.max(game.lives, START_LIVES); // livello nuovo, cuori pieni
   spawnText(game.cameraX + WIDTH / 2, HEIGHT / 2, 'NUOVO LIVELLO!', palette.energy, 1.1);
-  return true;
 }
 
 function setGameScreen(newScreen) {
@@ -1514,7 +1003,7 @@ function setGameScreen(newScreen) {
     case GAME_SCREENS.CHARACTER_SELECT:
       game.score = 0;
       game.gemsCollected = 0;
-      game.lives = Number(config.game.startLives) || DEFAULT_CONFIG.game.startLives;
+      game.lives = START_LIVES;
       game.completed = false;
       game.overlayAlpha = 0;
       break;
@@ -1546,15 +1035,13 @@ function resetGame() {
   game.dashTimer = 0;
   game.shockwave = null;
   controls.ability = false;
-  game.totalGems = Number(config.game.totalGems) || DEFAULT_CONFIG.game.totalGems;
   game.completed = false;
-  game.lives = Number(config.game.startLives) || DEFAULT_CONFIG.game.startLives;
-  game.energy = 10;
+  game.lives = START_LIVES;
   game.timer = Number(config.game.timerSeconds) || DEFAULT_CONFIG.game.timerSeconds;
   game.messageTimer = 0;
   game.lastCheckpointSoundX = SECTION_START_X;
-  game.currentLevelIndex = 0;
-  loadLevelState(0, 0);
+  game.family = [];
+  loadLevelState(0);
   game.jumpLock = false;
   game.jumpBuffer = 0;
 }
@@ -1602,9 +1089,14 @@ function drawSpriteMember(member, t, cameraX = 0, spriteAtlas = sprites) {
 }
 
 function drawParty(t, cameraX = 0) {
-  for (const member of game.family) {
-    drawSpriteMember(member, t, cameraX);
+  // Lampeggia finché non può essere colpito di nuovo
+  const blink = game.enemyHitCooldown > 0 && Math.floor(t / 90) % 2 === 0;
+  ctx.globalAlpha = blink ? 0.35 : 1;
+  // Chi guida si disegna per ultimo, davanti a tutti
+  for (let i = game.family.length - 1; i >= 0; i--) {
+    drawSpriteMember(game.family[i], t, cameraX);
   }
+  ctx.globalAlpha = 1;
   // Indicatore sul personaggio controllato (solo in modalità famiglia)
   if (game.family.length > 1) {
     const leader = game.family[0];
@@ -1655,13 +1147,8 @@ function drawCollectible(item, t, cameraX = 0) {
   if (item.taken) {
     return;
   }
-  const pulse = Math.sin(t * 0.008 + item.x * 0.01) * 1.6;
-  const x = item.x - cameraX;
-  const y = item.y + pulse;
-  pixelRect(x - 3, y - 11, 6, 22, '#ffef85');
-  pixelRect(x - 11, y - 3, 22, 6, '#ffef85');
-  pixelRect(x - 7, y - 7, 14, 14, '#ffb528');
-  pixelRect(x - 2, y - 2, 4, 4, '#fff7cb');
+  const bob = Math.sin(t * 0.004 + item.x * 0.01) * 6;
+  ui.icon('star', Math.round(item.x - cameraX - 27), Math.round(item.y + bob - 27), 54);
 }
 
 function drawBar(x, y, w, h, ratio, fill, empty = '#14344d') {
@@ -1693,7 +1180,7 @@ function drawHUD() {
   ui.text(formatTimer(game.timer), { x: 612, y: 18, w: 160, h: 74 }, { size: 58, color: hurry ? '#ff7979' : '#ffffff', align: 'center' });
   ui.text('TEMPO', { x: 612, y: 100, w: 160, h: 56 }, { size: 42, color: hurry ? '#ff7979' : '#bfe7ff', align: 'center' });
 
-  const maxLives = Math.max(game.lives, Number(config.game.startLives) || 3);
+  const maxLives = Math.max(game.lives, START_LIVES);
   const slot = Math.min(56, 260 / maxLives);
   for (let i = 0; i < maxLives; i++) {
     ui.icon('heart', 796 + i * slot, 38, slot * 0.72, i < game.lives ? undefined : '#33283f');
@@ -1730,7 +1217,7 @@ function drawAbilityIndicator() {
 
 function drawBottomPanels() {
   const player = game.family[0];
-  const ratio = clamp((player.x - SECTION_START_X) / Math.max(1, SECTION_END_VISUAL_X - SECTION_START_X), 0, 1);
+  const ratio = clamp((player.x - SECTION_START_X) / Math.max(1, SECTION_END_X - SECTION_START_X), 0, 1);
   const lastSection = game.currentSection >= LEVEL_SEGMENTS.length - 1;
   const lastLevel = game.currentLevelIndex >= levelDefinitions.length - 1;
   const goal = !lastSection ? 'CORRI FINO AL BORDO DESTRO' : lastLevel ? 'RAGGIUNGI IL TRAGUARDO' : 'ANCORA UN PO\': FINISCI IL LIVELLO';
@@ -1889,20 +1376,11 @@ function drawSparkles(t) {
   }
 }
 
-function drawCollectibleSparkle(item, t, cameraX = 0) {
-  const blink = Math.floor((t + item.x * 5) / 260) % 2 === 0;
-  if (!blink || item.taken || item.section !== game.currentSection) {
-    return;
-  }
-  pixelRect(item.x - cameraX - 12, item.y - 22, 6, 6, '#fff0a8');
-}
-
 function drawCollectibleLayer(t, cameraX = 0) {
   for (const item of game.collectibles) {
     if (item.section !== game.currentSection) {
       continue;
     }
-    drawCollectibleSparkle(item, t, cameraX);
     drawCollectible(item, t, cameraX);
   }
 }
@@ -2017,7 +1495,7 @@ function updateEnemies(dt, player) {
     if (enemy.stunTimer > 0) {
       enemy.stunTimer = Math.max(0, enemy.stunTimer - dt);
       enemy.action = 'idle';
-      enemy.x = clamp(enemy.x + enemy.vx * dt, 140, game.worldWidth - 140);
+      enemy.x = clamp(enemy.x + enemy.vx * dt, enemy.minX, enemy.maxX);
       enemy.vx *= Math.pow(0.86, dt * 60);
       const stunSurfaceY = getTerrainSurfaceAt(enemy.x, enemy.section);
       if (stunSurfaceY !== null) {
@@ -2049,18 +1527,11 @@ function updateEnemies(dt, player) {
       }
 
       enemy.damageDealt = true;
-      game.enemyHitCooldown = 1.0;
-      game.lives -= 1;
-      player.vx += (enemy.facing || enemy.dir || 1) * (enemy.attackKnockback || 650);
+      game.enemyHitCooldown = INVULNERABLE_SECONDS;
+      player.vx += (enemy.facing || enemy.dir || 1) * enemy.attackKnockback;
       player.vy = -720;
       player.grounded = false;
-      spawnText(player.x, player.y - 100, 'OOPS!', palette.heart);
-      audio.fall();
-      if (game.lives <= 0) {
-        game.gameOverReason = 'lives';
-        setGameScreen(GAME_SCREENS.GAMEOVER);
-        return true;
-      }
+      loseLife(player);
       return true;
     };
 
@@ -2117,7 +1588,7 @@ function updateEnemies(dt, player) {
 
     const targetSpeed = enemy.dir * enemy.speed * (playerClose ? 1.18 : 0.72);
     enemy.vx += (targetSpeed - enemy.vx) * Math.min(1, dt * 6);
-    enemy.x = clamp(enemy.x + enemy.vx * dt, 140, game.worldWidth - 140);
+    enemy.x = clamp(enemy.x + enemy.vx * dt, enemy.minX, enemy.maxX);
 
     const nextSurfaceY = getTerrainSurfaceAt(enemy.x, enemy.section);
     if (nextSurfaceY !== null) {
@@ -2131,7 +1602,8 @@ function updateEnemies(dt, player) {
       enemy.grounded = false;
     }
 
-    if (playerClose && dist2(enemy, player) < (enemy.attackRange || enemy.hitRadius) ** 2) {
+    // Chi è appena stato colpito ha il tempo di allontanarsi
+    if (playerClose && game.enemyHitCooldown <= 0 && dist2(enemy, player) < (enemy.attackRange || enemy.hitRadius) ** 2) {
       enemy.attackTimer = enemy.attackDuration;
       enemy.damageDealt = false;
       enemy.vx = 0;
@@ -2146,7 +1618,6 @@ function drawWorld(cameraX, t) {
   const level = getCurrentLevelDefinition();
   const levelAsset = level ? levelBackgrounds.get(level.id) : null;
   if (levelAsset?.ready) {
-    const section = LEVEL_SEGMENTS[game.currentSection];
     const stripImage = levelAsset.stripImages?.[game.currentSection];
     if (stripImage?.naturalWidth) {
       ctx.drawImage(
@@ -2154,11 +1625,11 @@ function drawWorld(cameraX, t) {
         -cameraX,
         LEVEL_BAND_Y,
         LEVEL_SECTION_WIDTH,
-        Math.round(section.sh * LEVEL_SCALE)
+        getCurrentLevelDefinition().bandHeight
       );
     }
   } else {
-    drawPaintedBackdrop(0, LEVEL_SCALE, LEVEL_BAND_Y);
+    drawPaintedBackdrop(0, 3.08, LEVEL_BAND_Y);
   }
 
   drawCollectibleLayer(t, cameraX);
@@ -2220,7 +1691,8 @@ function updateGame(dt) {
   const groundAccel = controls.run ? PLAYER_RUN_ACCEL : PLAYER_WALK_ACCEL;
   const groundMaxSpeed = controls.run ? PLAYER_RUN_MAX_SPEED : PLAYER_WALK_MAX_SPEED;
   const accel = groundedBeforeMove ? groundAccel : AIR_ACCEL;
-  const maxSpeed = groundedBeforeMove ? groundMaxSpeed : AIR_MAX_SPEED;
+  // In aria si va veloci quanto a terra: saltare non è più un acceleratore nascosto
+  const maxSpeed = Math.min(groundMaxSpeed, AIR_MAX_SPEED);
   const drag = Math.pow(groundedBeforeMove ? PLAYER_DRAG : AIR_DRAG, dt * 60);
 
   if (!jumpRequested) {
@@ -2243,7 +1715,7 @@ function updateGame(dt) {
   }
 
   player.x += player.vx * dt;
-  player.x = clamp(player.x, 140, game.worldWidth - 140);
+  player.x = clamp(player.x, 140, LEVEL_SECTION_WIDTH - 140);
   if (Math.abs(player.vx) > 5) {
     player.facing = player.vx < 0 ? -1 : 1;
   }
@@ -2274,18 +1746,19 @@ function updateGame(dt) {
   for (let i = 1; i < game.family.length; i++) {
     const leader = game.family[i - 1];
     const member = game.family[i];
-    const def = activeFormation[i];
-    const targetX = leader.x + def.dx;
-    const dx = targetX - member.x;
-    member.vx += clamp(dx, -def.speed, def.speed) * dt * 6;
-    member.vx = clamp(member.vx, -def.speed, def.speed);
+    // In fila dietro chi guida: prima camminavano davanti e finivano nel vuoto per primi
+    const speed = activeFormation[i].speed;
+    const dx = leader.x - leader.facing * FOLLOW_GAP - member.x;
+    member.vx += clamp(dx * 4, -speed, speed) * dt * 14;
+    member.vx = clamp(member.vx, -speed, speed);
     member.vx *= Math.pow(FOLLOWER_DRAG, dt * 60);
     member.x += member.vx * dt;
-    member.x = clamp(member.x, 140, game.worldWidth - 140);
+    member.x = clamp(member.x, 140, LEVEL_SECTION_WIDTH - 140);
     member.facing = leader.facing;
   }
 
-  if (player.grounded && player.x >= SECTION_END_VISUAL_X) {
+  // Vale anche in salto: prima chi saltava sul bordo usciva dallo schermo e restava bloccato
+  if (player.x >= SECTION_END_X) {
     if (game.currentSection < LEVEL_SEGMENTS.length - 1) {
       const offscreen = document.createElement('canvas');
       offscreen.width = WIDTH;
@@ -2297,11 +1770,7 @@ function updateGame(dt) {
       spawnText(game.cameraX + WIDTH / 2, HEIGHT / 2, 'AVANTI!', palette.energy, 1.2);
       return;
     }
-    if (advanceToNextLevel()) {
-      return;
-    }
-    game.completed = true;
-    setGameScreen(GAME_SCREENS.WIN);
+    advanceToNextLevel();
     return;
   }
 
@@ -2323,7 +1792,14 @@ function updateGame(dt) {
 
   let needsRespawn = false;
   for (const member of game.family) {
-    const surfaceY = getTerrainSurfaceAt(member.x, game.currentSection);
+    let surfaceY = getTerrainSurfaceAt(member.x, game.currentSection);
+    if (surfaceY !== null && !member.grounded && member.y > surfaceY + LEDGE_GRAB) {
+      // Caduto nel vuoto oltre l'appiglio: la parete ferma, non riporta su
+      member.x = member.airX;
+      member.vx = 0;
+      surfaceY = getTerrainSurfaceAt(member.x, game.currentSection);
+    }
+    member.airX = member.x;
     if (surfaceY !== null) {
       member.vy += effectiveGravity(member) * dt;
       if (gliding && member === player && member.vy > GLIDE_MAX_FALL) {
@@ -2342,8 +1818,7 @@ function updateGame(dt) {
         member.grounded = false;
       }
       if (member === player && surfaceY !== null && member.grounded) {
-        game.checkpointSection = game.currentSection;
-        game.checkpointX = member.x;
+        if (isSafeCheckpoint(member.x)) game.checkpointX = member.x;
         if (Math.abs(member.x - game.lastCheckpointSoundX) > 360) {
           game.lastCheckpointSoundX = member.x;
           audio.checkpoint();
@@ -2358,7 +1833,16 @@ function updateGame(dt) {
       member.y += member.vy * dt;
     }
     if (member.y > FALL_RESET_Y) {
-      needsRespawn = true;
+      if (member === player) {
+        needsRespawn = true;
+      } else if (player.grounded) {
+        // Chi segue e cade torna in fila: la caduta costa una vita solo a chi guida
+        member.x = player.x;
+        member.airX = player.x;
+        member.y = player.y;
+        member.vx = 0;
+        member.vy = 0;
+      }
     }
   }
 
@@ -2368,14 +1852,7 @@ function updateGame(dt) {
   }
 
   if (needsRespawn) {
-    game.lives -= 1;
-    spawnText(player.x, player.y - 100, 'OOPS!', palette.heart);
-    audio.fall();
-    if (game.lives <= 0) {
-      game.gameOverReason = 'lives';
-      setGameScreen(GAME_SCREENS.GAMEOVER);
-      return;
-    }
+    if (loseLife(player)) return;
     respawnFamilyAtCheckpoint();
     return;
   }
@@ -2399,12 +1876,11 @@ function updateGame(dt) {
       if (game.combo >= 2) {
         spawnText(player.x, player.y - 200, `COMBO x${game.combo}!`, palette.gold2);
       }
-      game.energy = Math.min(10, game.energy + game.energyRecoveryPerGem); // Legacy, no longer used
       audio.collectStar();
-      if (game.gemsCollected >= game.totalGems) {   // ← condizione su stelle fisiche
-        game.completed = true;
-        setGameScreen(GAME_SCREENS.WIN);
-        return;
+      const stars = getLevelStars();
+      if (stars.taken === stars.total) {
+        showMessage('Tutte le stelle del livello!', 3);
+        audio.win();
       }
     }
   }
@@ -2440,13 +1916,14 @@ function resultRow(label, value, y, color) {
 
 function drawGameOverOverlay() {
   drawOverlay(game.overlayAlpha, '#12001a');
-  const reason = game.gameOverReason === 'timer' ? 'Il tempo è scaduto' : 'Hai finito le vite';
+  const keys = game.inputMode === 'keys';
   ui.panel(110, 330, 860, 480, palette.heart);
   ui.text('CI SEI QUASI!', { x: 140, y: 356, w: 800, h: 110 }, { size: 56, color: '#ff8fa8', align: 'center', font: 'pixel' });
-  ui.text(reason, { x: 140, y: 470, w: 800, h: 80 }, { size: 52, align: 'center' });
+  ui.text(game.gameOverReason === 'timer' ? 'Il tempo è scaduto' : 'Hai finito le vite', { x: 140, y: 470, w: 800, h: 80 }, { size: 52, align: 'center' });
   resultRow('Stelle', `${game.gemsCollected} / ${game.totalGems}`, 580, '#ffd23f');
   resultRow('Punti', String(game.score * game.scoreMultiplier), 676, '#ffe66d');
-  ui.button(game.inputMode === 'keys' ? 'RIPROVA (Invio)' : 'RIPROVA', { x: 150, y: 860, w: 780, h: 140 }, () => setGameScreen(GAME_SCREENS.CHARACTER_SELECT), { size: 64 });
+  ui.button(`RIPROVA DALL'AREA ${game.currentSection + 1}${keys ? ' (Invio)' : ''}`, { x: 110, y: 860, w: 860, h: 140 }, retryFromArea, { size: 60 });
+  ui.button(`TORNA AL MENU${keys ? ' (R)' : ''}`, { x: 150, y: 1030, w: 780, h: 110 }, () => setGameScreen(GAME_SCREENS.CHARACTER_SELECT), { fill: '#3a2c63', edge: '#51407f', size: 48 });
 }
 
 function drawWinOverlay() {
@@ -2581,7 +2058,7 @@ window.addEventListener('keydown', (e) => {
       if (e.repeat || game.overlayTimer < 0.6) return;
       if (confirm || key === 'r') {
         e.preventDefault();
-        ui.buttons[0]?.action();
+        ui.buttons[key === 'r' ? ui.buttons.length - 1 : 0]?.action();
       }
       return;
   }
@@ -2647,7 +2124,7 @@ function loadFonts() {
   return Promise.race([Promise.all(wanted), new Promise((resolve) => setTimeout(resolve, 3000))]).catch(() => null);
 }
 
-Promise.all([loadConfig(), loadSprites(), loadEnemySprites(), loadTerrainData(), loadFonts()]).then(async ([loadedConfig]) => {
+Promise.all([loadJson('./assets/config.json'), loadSprites(), loadEnemySprites(), loadTerrainData(), loadFonts()]).then(async ([loadedConfig]) => {
   applyConfig(loadedConfig);
   logoImage = await loadImage('./assets/ui/logo.webp');
   await loadLevelBackgrounds();
