@@ -201,7 +201,7 @@
       /* Sul titolo c'è una sola cosa da fare: toccare lo schermo */
       body[data-input="touch"][data-screen="titleScreen"] { --ctl: 0px; justify-content: center; }
       body[data-screen="titleScreen"] #touch { display: none !important; }
-      body[data-screen="titleScreen"] #keys { visibility: hidden; }
+      body[data-screen="titleScreen"] #keys, body[data-screen="titleScreen"] h1 { visibility: hidden; }
       /* L'editor non sta mai sotto le dita di chi gioca */
       body[data-screen="playing"] #editor-link { display: none; }
       body:not([data-screen="playing"]) #pause-btn { display: none; }

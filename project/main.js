@@ -14,26 +14,11 @@ const HUD_TOP = 188;
 const HUD_BOTTOM = 1222;
 
 const palette = {
-  night: '#03192f',
   hudLine: '#f39b19',
-  hudBlue: '#00233d',
-  pinkTop: '#954a8f',
-  sunset1: '#f2b35f',
-  sunset2: '#d86d71',
-  treeDark: '#2b3d19',
-  treeMid: '#49622f',
-  treeLight: '#7f9737',
   gold1: '#ffec56',
   gold2: '#ff8e00',
-  white: '#f4f6ff',
-  blue1: '#1f8ce0',
-  blue2: '#0c4e91',
-  panel: '#001e3a',
-  panelBorder: '#8da5be',
   heart: '#ef4874',
-  energy: '#56de61',
-  road: '#9f8462',
-  fence: '#7c4d2a'
+  energy: '#56de61'
 };
 
 const GAME_SCREENS = {
@@ -488,6 +473,7 @@ const ENEMY_TYPES = [
 ];
 
 const levelBackgrounds = new Map();
+let logoImage = null;
 
 let lastTime = 0;
 
@@ -505,7 +491,7 @@ const controls = {
 const ABILITIES = {
   dad:  { name: 'SPINTA',  cooldown: 3.5, color: '#32b4ea', hint: 'stordisce i nemici vicini' },
   mom:  { name: 'DOPPIO SALTO', cooldown: 0, color: '#ff6f91', hint: 'premi Abilità mentre sei in aria' },
-  kid:  { name: 'PLANATA', cooldown: 0, color: '#56de61', hint: 'tieni premuto Abilità per scendere piano' },
+  kid:  { name: 'PLANATA', cooldown: 0, color: '#56de61', hint: 'tieni premuto Abilità per planare' },
   teen: { name: 'SCATTO',  cooldown: 1.6, color: '#ffbf38', hint: 'uno sprint velocissimo in avanti' }
 };
 const GLIDE_MAX_FALL = 360;     // velocità di caduta massima durante la planata del Bimbo
@@ -1585,44 +1571,17 @@ function moveCharacterSelection(direction) {
   game.selectedOptionIndex = (game.selectedOptionIndex + direction + count) % count;
 }
 
-function drawSkyParallax(cameraX) {
-  const blocks = 80;
-  for (let i = 0; i < blocks; i++) {
-    const y = 145 + i * 12;
-    const blend = i / blocks < 0.5 ? palette.sunset2 : palette.sunset1;
-    pixelRect(0, y, WIDTH, 12, blend);
+// Fondale dipinto del livello 1, usato anche da titolo e selezione: un solo linguaggio visivo.
+function drawPaintedBackdrop(sourceX, scale, y = 0) {
+  const image = levelBackgrounds.get(levelDefinitions[0]?.id)?.stripImages?.[0];
+  ctx.fillStyle = '#5a2d58';
+  ctx.fillRect(0, 0, WIDTH, HEIGHT);
+  if (!image?.naturalWidth) {
+    return;
   }
-  pixelRect(0, 145, WIDTH, 190, palette.pinkTop);
-  const cloudShift = -Math.floor(cameraX * 0.06);
-  for (let i = 0; i < 7; i++) {
-    const x1 = ((((50 + i * 220 + cloudShift) % (WIDTH + 260)) + (WIDTH + 260)) % (WIDTH + 260)) - 130;
-    const x2 = ((((90 + i * 190 + cloudShift * 0.8) % (WIDTH + 220)) + (WIDTH + 220)) % (WIDTH + 220)) - 110;
-    pixelRect(x1, 300 + ((i % 2) * 45), 170, 26, '#f7b076');
-    pixelRect(x2, 350 + ((i % 3) * 36), 140, 20, '#ea9277');
-  }
-}
-
-function drawHillsAndTown(offsetX = 0) {
-  pixelRect(0 + offsetX, 660, WIDTH, 350, '#7b5a6f');
-  pixelRect(0 + offsetX, 730, WIDTH, 230, '#6a4f65');
-  for (let i = 0; i < 6; i++) {
-    const x = 25 + i * 170;
-    pixelRect(offsetX + x, 620 + (i % 2) * 30, 95, 130, '#af7558');
-    pixelRect(offsetX + x + 6, 626 + (i % 2) * 30, 83, 14, '#8f4738');
-    pixelRect(offsetX + x + 14, 662 + (i % 2) * 30, 16, 18, '#3f2942');
-    pixelRect(offsetX + x + 50, 662 + (i % 2) * 30, 16, 18, '#3f2942');
-  }
-
-  for (let i = 0; i < 20; i++) {
-    const x = (i * 53) % WIDTH;
-    const h = 120 + ((i * 19) % 90);
-    pixelRect(offsetX + x, 800 - h / 5, 50, h, i % 2 ? palette.treeMid : palette.treeDark);
-    pixelRect(offsetX + x - 8, 760 - h / 5, 66, 40, palette.treeLight);
-  }
-
-  pixelRect(offsetX, 1040, WIDTH, 180, palette.road);
-  pixelRect(offsetX, 1220, WIDTH, 60, '#8a6a4e');
-  pixelRect(offsetX, 1280, WIDTH, 120, '#2f2a2b');
+  // Salta i 2 pixel di cornice in alto e in basso della striscia
+  const sh = image.naturalHeight - 4;
+  ctx.drawImage(image, sourceX, 2, WIDTH / scale, sh, 0, y, WIDTH, sh * scale);
 }
 
 function drawSpriteMember(member, t, cameraX = 0, spriteAtlas = sprites) {
@@ -1828,22 +1787,60 @@ function drawCharacterCard(option, index, x, y, w, h) {
   ui.buttons.push({ x, y, w, h, action: () => { game.selectedOptionIndex = index; } });
 }
 
+const TITLE_CAST = [
+  { key: 'dad', x: 190 },
+  { key: 'mom', x: 430 },
+  { key: 'kid', x: 650 },
+  { key: 'teen', x: 880 }
+];
+
 function drawTitleScreen(t) {
-  drawSkyParallax(t * 0.03);
-  drawHillsAndTown(0);
-  pixelRect(0, 0, WIDTH, HEIGHT, 'rgba(0, 0, 0, 0.55)');
   const touch = game.inputMode === 'touch';
-  ui.text('FAMIGLIA', { x: 60, y: 280, w: 960, h: 130 }, { size: 96, color: palette.gold1, align: 'center', font: 'pixel' });
-  ui.text('IN AVVENTURA', { x: 60, y: 420, w: 960, h: 110 }, { size: 72, color: palette.gold1, align: 'center', font: 'pixel' });
-  ui.text('Una storia di famiglia', { x: 60, y: 560, w: 960, h: 90 }, { size: 60, align: 'center' });
-  ui.text(touch ? 'TOCCA PER GIOCARE' : 'PREMI UN TASTO PER GIOCARE', { x: 60, y: 1080, w: 960, h: 110 }, { size: 68, color: '#8dff8f', align: 'center' });
-  ui.text(`v${VERSION}`, { x: 780, y: 1366, w: 270, h: 56 }, { size: 36, color: '#cfc4f0', align: 'right' });
+  drawPaintedBackdrop(472, 3.7);
+
+  // La famiglia sul selciato: ogni tanto qualcuno salta di gioia
+  const ground = 1112;
+  const beat = Math.floor(t / 1500) % TITLE_CAST.length;
+  const phase = (t % 1500) / 1500;
+  TITLE_CAST.forEach((member, i) => {
+    const jumping = i === beat && phase < 0.45;
+    const states = sprites[member.key]?.right;
+    const frame = jumping ? states?.jump[1] || states?.idle : states?.idle;
+    if (!frame) return;
+    const lift = jumping ? Math.sin((phase / 0.45) * Math.PI) * 110 : 0;
+    const w = frame.width * 2.5;
+    const h = frame.height * 2.5;
+    ctx.fillStyle = 'rgba(8, 4, 20, 0.35)';
+    ctx.fillRect(member.x - 80 + lift * 0.2, ground - 8, 160 - lift * 0.4, 14);
+    ctx.drawImage(frame, Math.round(member.x - w / 2), Math.round(ground - h - lift), w, h);
+  });
+
+  // Logo originale, sul suo cartello, prolungato fino ai bordi
+  const scale = 2.3;
+  const w = 428 * scale;
+  const h = 178 * scale;
+  const top = 44;
+  if (logoImage) {
+    const side = Math.ceil((WIDTH - w) / 2) + 1;
+    ctx.drawImage(logoImage, 0, 0, 1, 178, 0, top, side, h);
+    ctx.drawImage(logoImage, 427, 0, 1, 178, WIDTH - side, top, side, h);
+    ctx.drawImage(logoImage, (WIDTH - w) / 2, top, w, h);
+  } else {
+    ui.text('Famiglia in Avventura!', { x: 40, y: top, w: 1000, h }, { size: 110, color: palette.gold1, align: 'center', lines: 2 });
+  }
+
+  pixelRect(0, 1186, WIDTH, HEIGHT - 1186, '#020816');
+  pixelRect(0, 1186, WIDTH, 10, palette.hudLine);
+  const glow = Math.sin(t * 0.004) > 0 ? '#1fae43' : '#168f35';
+  ui.button(touch ? 'TOCCA PER GIOCARE' : 'PREMI INVIO PER GIOCARE', { x: 110, y: 1218, w: 860, h: 122 }, () => setGameScreen(GAME_SCREENS.CHARACTER_SELECT), { size: 68, fill: glow });
+  ui.text(touch ? 'Le frecce per correre, SALTA per saltare' : 'Frecce per correre, Spazio per saltare', { x: 28, y: 1356, w: 830, h: 62 }, { size: 42, color: '#cfe6ff' });
+  ui.text(`v${VERSION}`, { x: 870, y: 1356, w: 182, h: 62 }, { size: 40, color: '#cfc4f0', align: 'right' });
 }
 
-function drawCharacterSelection(t) {
-  drawSkyParallax(t * 0.04);
-  drawHillsAndTown(0);
-  pixelRect(0, 0, WIDTH, HEIGHT, 'rgba(1, 6, 16, 0.35)');
+function drawCharacterSelection() {
+  drawPaintedBackdrop(40, 3.7);
+  pixelRect(0, 1240, WIDTH, HEIGHT - 1240, '#020816');
+  pixelRect(0, 0, WIDTH, HEIGHT, 'rgba(1, 6, 16, 0.3)');
 
   ui.panel(110, 70, 860, 150, palette.hudLine);
   ui.text('SCEGLI IL TUO PERSONAGGIO', { x: 134, y: 92, w: 812, h: 104 }, { size: 60, color: '#ffe66d', align: 'center' });
@@ -2161,7 +2158,7 @@ function drawWorld(cameraX, t) {
       );
     }
   } else {
-    drawSkyParallax(cameraX);
+    drawPaintedBackdrop(0, LEVEL_SCALE, LEVEL_BAND_Y);
   }
 
   drawCollectibleLayer(t, cameraX);
@@ -2499,7 +2496,7 @@ function renderScene(t) {
       break;
 
     case GAME_SCREENS.CHARACTER_SELECT:
-      drawCharacterSelection(t);
+      drawCharacterSelection();
       break;
 
     case GAME_SCREENS.PLAYING:
@@ -2652,6 +2649,7 @@ function loadFonts() {
 
 Promise.all([loadConfig(), loadSprites(), loadEnemySprites(), loadTerrainData(), loadFonts()]).then(async ([loadedConfig]) => {
   applyConfig(loadedConfig);
+  logoImage = await loadImage('./assets/ui/logo.webp');
   await loadLevelBackgrounds();
   bindTouchControls();
   bindDpad();

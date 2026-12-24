@@ -81,3 +81,19 @@ in verticale è comodo ovunque.
 
 ![390](m1-390.webp)
 ![Altri formati](m1-layout.webp)
+
+## M2 — Titolo all'altezza del gioco (v1.2.0)
+
+- Fondale: la striscia dipinta del livello 1. Famiglia sul selciato con gli sprite del gioco;
+  a turno qualcuno salta.
+- Logo: ritaglio rettangolare di `screen.png` (disegno originale già nel repository), nessun ritocco.
+- Un solo invito: `TOCCA PER GIOCARE` al tocco, `PREMI INVIO PER GIOCARE` da tastiera.
+  Sul titolo i controlli touch non compaiono.
+- Stesso fondale anche nella selezione; via i rettangoli piatti. Badge versione visibile.
+
+**Verifica:** 99 combinazioni, 0 problemi. Prima / dopo / gioco / desktop:
+
+![Titolo](m2-titolo.webp)
+
+**Residuo:** gli sprite hanno un alone di pixel bianchi (scontorno originale), più visibile
+ingranditi. È arte esistente: non l'ho toccata.
