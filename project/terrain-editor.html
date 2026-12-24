@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Game Editor - Famiglia in Avventura</title>
+    <title>Editor - Famiglia in Avventura</title>
     <link rel="icon" type="image/png" href="./assets/ui/icon-180.png" />
     <link rel="stylesheet" href="./fonts/fonts.css" />
     <style>
@@ -409,20 +409,58 @@
         transition: transform .06s, box-shadow .06s;
       }
       .pe-upload-label:active { transform: translateY(4px); box-shadow: 0 0 0 #181030; }
+
+      /* ── File, modalità, stato ───────────────────────── */
+      .shell, .topbar, .topbar > * { min-width: 0; }
+      .filebar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
+      .back { color: var(--accent); font-weight: 700; text-decoration: none; padding: 8px 0; }
+      .mode-badge { background: #2f234d; border: 2px solid var(--line); border-radius: 999px; padding: 4px 14px; font-weight: 700; }
+      .mode-note { margin: 0; font-size: 15px; color: #c9bff0; max-width: 80ch; }
+      .file-actions { margin-left: auto; display: flex; gap: 8px; flex-wrap: wrap; }
+      .status[data-tone="good"] { color: var(--good); }
+      .status[data-tone="warn"] { color: var(--accent); }
+      .status[data-tone="bad"] { color: #ff9db1; }
+      #sections canvas, #ent-canvas { max-width: 100%; }
+      #sections canvas { height: auto; }
+      @media (max-width: 700px) {
+        body { padding: 10px; }
+        .topbar { padding: 14px 12px; }
+        .topbar-head { flex-wrap: wrap; gap: 10px; }
+        button, .pe-upload-label { font-size: 10px !important; padding: 11px 10px !important; }
+        .pe-tool { padding: 0 !important; font-size: 15px !important; }
+        .file-actions { margin-left: 0; }
+        .section { min-width: 0; padding: 10px; }
+        .section-head { flex-wrap: wrap; gap: 4px; }
+        .section-head h2 { font-size: 12px; line-height: 1.5; }
+        .ent-toprow, .ent-group { flex-wrap: wrap; }
+        .ent-toprow > div:last-child { margin-left: 0 !important; }
+        .ent-hint { position: static !important; transform: none !important; white-space: normal !important; padding: 8px; text-align: center; }
+      }
     </style>
   </head>
   <body>
     <div class="shell">
       <div class="topbar">
+        <div class="filebar">
+          <a class="back" href="./index.html">← Torna al gioco</a>
+          <span id="mode-badge" class="mode-badge"></span>
+          <span id="status" class="status" role="status">Caricamento...</span>
+          <span class="file-actions">
+            <button id="download" type="button">Esporta file</button>
+            <button id="import-btn" type="button">Importa file</button>
+            <input id="import" type="file" accept="application/json,.json" hidden />
+          </span>
+        </div>
+        <p id="mode-note" class="mode-note"></p>
         <div class="topbar-head">
-          <h1>Game Editor</h1>
+          <h1>Editor del gioco</h1>
           <div class="main-tabs">
             <button class="main-tab active" id="tab-terrain">Terreno</button>
-            <button class="main-tab" id="tab-sprites">Sprite &amp; Sfondi</button>
-            <button class="main-tab" id="tab-entities">Entità</button>
+            <button class="main-tab" id="tab-sprites">Disegni</button>
+            <button class="main-tab" id="tab-entities">Stelle e nemici</button>
           </div>
         </div>
-        <p id="topbar-desc">Terreno: disegna la linea verde. Buco: trascina per aprire un vuoto. Ripara buco: trascina sopra il vuoto per richiuderlo. Salva in localStorage oppure esporta il JSON che il gioco legge automaticamente.</p>
+        <p id="topbar-desc">Terreno: disegna la linea verde. Vuoto: trascina per aprire un buco. Ripara buco: trascina sopra il vuoto per richiuderlo. Poi premi Salva nel gioco.</p>
 
         <!-- Terrain-only controls -->
         <div id="terrain-controls">
@@ -435,14 +473,8 @@
             <button id="mode-gap" type="button">Vuoto</button>
             <button id="mode-erase" type="button">Ripara buco</button>
             <button id="save-local" class="primary" type="button">Salva nel gioco</button>
-            <button id="download" type="button">Esporta JSON</button>
             <button id="copy" type="button">Copia JSON</button>
-            <button id="reset" class="danger" type="button">Reset</button>
-            <label class="file">
-              Importa JSON
-              <input id="import" type="file" accept="application/json" hidden />
-            </label>
-            <span id="status" class="status">Caricamento...</span>
+            <button id="reset" class="danger" type="button">Ripristina livelli</button>
           </div>
         </div>
       </div>
@@ -483,7 +515,7 @@
                 <div class="pe-header-btns">
                   <button id="pe-undo" title="Annulla (Ctrl+Z)">↩</button>
                   <button id="pe-redo" title="Ripeti (Ctrl+Y)">↪</button>
-                  <button class="danger" id="pe-reset">Reset</button>
+                  <button class="danger" id="pe-reset">Originale</button>
                 </div>
               </div>
               <div class="pe-body">
@@ -529,7 +561,7 @@
             <div class="ent-mini-tabs" id="ent-level-tabs"></div>
           </div>
           <div class="ent-group">
-            <span class="ent-label">Sezione</span>
+            <span class="ent-label">Area</span>
             <div class="ent-mini-tabs" id="ent-section-tabs"></div>
           </div>
           <div class="ent-group" id="ent-type-group" style="display:none">
@@ -537,21 +569,21 @@
             <div class="ent-mini-tabs" id="ent-type-tabs"></div>
           </div>
           <div style="margin-left:auto;display:flex;gap:8px;align-items:center">
-            <button class="danger" id="ent-clear-btn" type="button">Svuota sezione</button>
-            <button class="primary" id="ent-save-btn" type="button">💾 Salva</button>
+            <button class="danger" id="ent-clear-btn" type="button">Svuota area</button>
+            <button class="primary" id="ent-save-btn" type="button">Salva</button>
           </div>
         </div>
 
         <!-- Sub-tabs: Gemme / Nemici -->
         <div class="ent-subtabs">
-          <button class="ent-subtab active" data-ent-sub="collectibles" type="button">★ Gemme</button>
-          <button class="ent-subtab"        data-ent-sub="enemies"      type="button">⚔ Nemici</button>
+          <button class="ent-subtab active" data-ent-sub="collectibles" type="button">Stelle</button>
+          <button class="ent-subtab"        data-ent-sub="enemies"      type="button">Nemici</button>
         </div>
 
         <!-- Canvas preview with placement interaction -->
         <div class="ent-canvas-wrap">
           <canvas id="ent-canvas" width="800" height="200"></canvas>
-          <div class="ent-hint">Clicca per aggiungere · Clicca su un elemento per rimuoverlo</div>
+          <div class="ent-hint">Tocca per aggiungere, tocca un elemento per toglierlo</div>
         </div>
 
         <!-- Full list of placed items for the current level -->
@@ -565,7 +597,7 @@
 
         <!-- Bottom: reset + status -->
         <div class="ent-bottom-row">
-          <button class="danger" id="ent-reset-btn" type="button">Reset default</button>
+          <button class="danger" id="ent-reset-btn" type="button">Ripristina livello</button>
           <span id="ent-status" style="font-size:13px;font-weight:600;color:#8fd0ff"></span>
         </div>
 

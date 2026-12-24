@@ -1,6 +1,7 @@
 import { audio } from './audio.js';
-import { assetUrl, drawFrame, loadFrames, loadImage, loadStrip } from './assets.js';
+import { assetUrl, drawFrame, loadFrames, loadImage, loadStrip, migrateOverrides } from './assets.js';
 import { createUi } from './ui.js';
+import { load } from './storage.js';
 import { VERSION } from './version.js';
 import { SOURCE_WIDTH, buildLevels, sectionScale, sectionWidth } from './level-data.js';
 
@@ -49,7 +50,7 @@ let START_LIVES = 5;
 let INVULNERABLE_SECONDS = 2;
 let terrainDefaults = null;
 let terrainEdits = null;
-const TERRAIN_STORAGE_KEY = 'familygame-terrain';
+let spriteEdits = null;
 
 const DEFAULT_CONFIG = {
   game: {
@@ -531,7 +532,7 @@ function getLevelStars() {
 
 // Raccoglie i fotogrammi di un personaggio per direzione e stato
 async function loadCast(names, target) {
-  const frames = await loadFrames(names);
+  const frames = await loadFrames(names, migrateOverrides(spriteEdits));
   for (const name of names) {
     const direction = (dir) => {
       const list = (state) => [1, 2, 3, 4, 5].map((i) => frames[`${name}/${state}_${dir}_${i}`]).filter(Boolean);
@@ -546,7 +547,7 @@ async function loadLevelStrip(levelIndex, section) {
   if (!level?.stripPaths[section]) return;
   const strips = levelBackgrounds.get(level.id) || [];
   levelBackgrounds.set(level.id, strips);
-  strips[section] ||= await loadStrip(level.id, section, level.stripPaths[section]);
+  strips[section] ||= await loadStrip(level.id, section, level.stripPaths[section], migrateOverrides(spriteEdits));
 }
 
 const loadLevelArt = (index) => Promise.all((levelDefinitions[index]?.stripPaths || []).map((_, section) => loadLevelStrip(index, section)));
@@ -576,18 +577,11 @@ async function loadJson(path) {
   return response.json();
 }
 
-async function loadTerrainData() {
+async function loadEdits() {
   terrainDefaults = await loadJson('./assets/terrain.json');
-  // Priorità alle modifiche fatte con l'editor
-  try {
-    const response = await fetch('/api/terrain', { cache: 'no-store' });
-    if (response.ok) terrainEdits = await response.json();
-  } catch { /* nessun server */ }
-  if (!terrainEdits) {
-    try {
-      terrainEdits = JSON.parse(window.localStorage.getItem(TERRAIN_STORAGE_KEY));
-    } catch { /* salvataggio illeggibile: si gioca coi dati originali */ }
-  }
+  // Le modifiche fatte con l'editor hanno la precedenza
+  [terrainEdits, spriteEdits] = await Promise.all([load('terrain'), load('sprites')]);
+  game.edited = Boolean(terrainEdits || Object.keys(migrateOverrides(spriteEdits)).length);
 }
 
 function getSpriteFrame(sprite, member) {
@@ -1227,8 +1221,8 @@ function drawTitleScreen(t) {
   pixelRect(0, 1186, WIDTH, 10, palette.hudLine);
   const glow = Math.sin(t * 0.004) > 0 ? '#1fae43' : '#168f35';
   ui.button(touch ? 'TOCCA PER GIOCARE' : 'PREMI INVIO PER GIOCARE', { x: 110, y: 1218, w: 860, h: 122 }, () => setGameScreen(GAME_SCREENS.CHARACTER_SELECT), { size: 68, fill: glow });
-  ui.text(touch ? 'Le frecce per correre, SALTA per saltare' : 'Frecce per correre, Spazio per saltare', { x: 28, y: 1356, w: 830, h: 62 }, { size: 42, color: '#cfe6ff' });
-  ui.text(`v${VERSION}`, { x: 870, y: 1356, w: 182, h: 62 }, { size: 40, color: '#cfc4f0', align: 'right' });
+  ui.text(touch ? 'Le frecce per correre, SALTA per saltare' : 'Frecce per correre, Spazio per saltare', { x: 28, y: 1356, w: game.edited ? 640 : 830, h: 62 }, { size: 42, color: '#cfe6ff' });
+  ui.text(game.edited ? `v${VERSION} modificata` : `v${VERSION}`, { x: game.edited ? 690 : 870, y: 1356, w: game.edited ? 362 : 182, h: 62 }, { size: 40, color: '#cfc4f0', align: 'right' });
 }
 
 function drawCharacterSelection() {
@@ -2039,11 +2033,11 @@ function loadFonts() {
 }
 
 async function start() {
+  await loadEdits();
   const [loadedConfig, logo] = await Promise.all([
     loadJson('./assets/config.json'),
     loadImage('./assets/ui/logo.webp'),
     loadCast(FAMILY, sprites),
-    loadTerrainData(),
     loadFonts()
   ]);
   logoImage = logo;

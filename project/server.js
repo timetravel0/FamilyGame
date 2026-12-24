@@ -8,7 +8,11 @@ const PORT = process.env.PORT || 3000;
 const DB_PATH = path.join(__dirname, 'game-data.db');
 
 // Middleware
-app.use(express.json());
+app.use(express.json({ limit: '30mb' })); // gli sfondi ridisegnati pesano
+
+// Dice al gioco e all'editor che qui un server c'è davvero (vedi storage.js)
+app.get('/runtime.js', (req, res) => res.type('text/javascript').set('Cache-Control', 'no-store').send('export const HAS_SERVER = true;\n'));
+
 app.use(express.static(__dirname));
 
 // Initialize SQLite database
@@ -114,6 +118,14 @@ app.post('/api/sprites', (req, res) => {
       res.json({ success: true });
     }
   );
+});
+
+// API: Delete sprite overrides
+app.delete('/api/sprites', (req, res) => {
+  db.run('DELETE FROM sprites WHERE id = 1', [], (err) => {
+    if (err) return res.status(500).json({ error: 'Failed to delete sprites' });
+    res.json({ success: true });
+  });
 });
 
 // API: Delete terrain data from SQLite

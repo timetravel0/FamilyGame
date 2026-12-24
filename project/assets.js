@@ -2,7 +2,6 @@
 // Usato sia dal gioco sia dall'editor.
 import { ASSET_TAG } from './version.js';
 
-export const SPRITE_OVERRIDES_KEY = 'familygame-sprites';
 const SHEET_OF = { dad: 'family', mom: 'family', kid: 'family', teen: 'family', banditi: 'enemies', uomini_in_giacca: 'enemies', ragazzini_bulli: 'enemies' };
 
 // In produzione l'etichetta cambia a ogni versione degli asset: il browser può tenerli per sempre.
@@ -41,8 +40,8 @@ export function loadAtlas() {
 }
 
 // Fotogramma = ritaglio di un foglio; `flip` se nel foglio c'è solo l'immagine speculare.
-export async function loadFrames(names) {
-  const [atlas, overrides] = [await loadAtlas(), readOverrides()];
+export async function loadFrames(names, overrides = {}) {
+  const atlas = await loadAtlas();
   const out = {};
   await Promise.all(names.map(async (name) => {
     const sheet = SHEET_OF[name];
@@ -59,8 +58,8 @@ export async function loadFrames(names) {
   return out;
 }
 
-export async function loadStrip(levelId, index, path) {
-  const custom = readOverrides()[`${levelId}/${index + 1}`];
+export async function loadStrip(levelId, index, path, overrides = {}) {
+  const custom = overrides[`${levelId}/${index + 1}`];
   return (custom && await fetchImage(custom).catch(() => null)) || loadImage(path);
 }
 
@@ -89,12 +88,4 @@ export function migrateOverrides(data) {
     else if (/^[\w-]+\/\w+$/.test(key)) out[key] = value;
   }
   return out;
-}
-
-export function readOverrides() {
-  try {
-    return migrateOverrides(JSON.parse(window.localStorage.getItem(SPRITE_OVERRIDES_KEY)));
-  } catch {
-    return {};
-  }
 }

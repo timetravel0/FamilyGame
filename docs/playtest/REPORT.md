@@ -163,3 +163,24 @@ Sinistra PNG, destra WebP:
 
 **Residui:** WebP richiede iOS 14 o successivo. I tempi su rete cellulare vera vanno provati su iPhone.
 I disegni personalizzati sulle vecchie strisce del livello 2 non sono recuperabili: il ritaglio è cambiato.
+
+## M5 — Statico e onesto (v1.5.0)
+
+- **Zero errori in console** servito staticamente, gioco ed editor. Il sito non tenta più `/api/*`:
+  `runtime.js` dice se un server c'è (falso nel sito statico, vero solo da `node server.js`).
+- Gioco ed editor salvano e leggono da un unico modulo, `storage.js`.
+- L'editor mostra dove si salva: `Solo questo dispositivo` oppure `Server di sviluppo`, e spiega
+  cosa significa. Segnala le modifiche non salvate e, se lo spazio è pieno, dice che **non** ha salvato.
+- `Esporta file` / `Importa file`: terreno, stelle, nemici e disegni in un solo file. File rotti rifiutati.
+- Stelle e nemici modificati restano dopo il ricaricamento e il gioco li usa davvero (in M0: persi e ignorati).
+- Sul titolo la versione diventa `v1.5.0 modificata` se su quel dispositivo ci sono modifiche.
+- Editor utilizzabile a 390 px, senza scorrimento orizzontale, in italiano, con `Torna al gioco`.
+- Server: limite dei dati alzato da 100 KB a 30 MB (un disegno di sfondo veniva rifiutato).
+
+**Verifica:** 15 controlli automatici (disegna un buco, aggiungi stella e nemico, ridisegna uno sprite,
+salva, ricarica, gioca, esporta, cancella, importa, spazio pieno), passati sia statico sia con Express/SQLite.
+
+![Editor](m5-editor.webp)
+
+**Residui:** il browser concede circa 5 MB: due o tre sfondi ridisegnati lo riempiono (l'editor lo dice).
+Safari può cancellare i dati di un sito non visitato da 7 giorni: per questo c'è l'esportazione.

@@ -1,7 +1,8 @@
-import { assetUrl, drawFrame, loadAtlas, loadImage, migrateOverrides, SPRITE_OVERRIDES_KEY } from './assets.js';
+import { assetUrl, drawFrame, loadAtlas, loadImage, migrateOverrides } from './assets.js';
 import { BAND_HEIGHT, migrateTerrain, SOURCE_WIDTH as SOURCE_SECTION_WIDTH, sectionScale, sectionWidth } from './level-data.js';
+import { clear, FILE_FORMAT, load, save, storageMode } from './storage.js';
+import { VERSION } from './version.js';
 
-const STORAGE_KEY = 'familygame-terrain';
 // Livelli, terreno, stelle e nemici di partenza: gli stessi file che legge il gioco.
 let LEVEL_CONFIGS = [];
 let DEFAULT_LEVEL_DATA = [];
@@ -29,7 +30,6 @@ const state = {
   activeLevelIndex: 0,
   levels: [],
   drag: null,
-  lastJson: '',
   dirty: false
 };
 
@@ -178,8 +178,9 @@ function normalizeTerrainData(data) {
   return { levels: LEVEL_CONFIGS.map((_, index) => normalizeLevelData(data?.levels?.[index], index)) };
 }
 
-function setStatus(text) {
+function setStatus(text, tone = '') {
   elements.status.textContent = text;
+  elements.status.dataset.tone = tone;
 }
 
 function setMode(mode) {
@@ -187,12 +188,6 @@ function setMode(mode) {
   elements.terrain.classList.toggle('active', mode === 'terrain');
   elements.gap.classList.toggle('active', mode === 'gap');
   elements.erase.classList.toggle('active', mode === 'erase');
-  const labels = {
-    terrain: 'Disegna terreno',
-    gap: 'Crea buco',
-    erase: 'Ripara buco'
-  };
-  setStatus(labels[mode] || mode);
 }
 
 function setActiveLevel(levelIndex) {
@@ -210,7 +205,7 @@ function buildLevelCanvas(levelIndex, sectionIndex) {
   const head = document.createElement('div');
   head.className = 'section-head';
   const title = document.createElement('h2');
-  title.textContent = `${level.title} - Strip ${sectionIndex + 1}`;
+  title.textContent = `${level.title} - Area ${sectionIndex + 1}`;
   const subtitle = document.createElement('small');
   subtitle.textContent = `${level.subtitle} | ${section.sh}px`;
   head.appendChild(title);
@@ -251,14 +246,6 @@ function drawActiveLevel() {
   for (let i = 0; i < level.segments.length; i++) {
     drawSection(levelIndex, i);
   }
-}
-
-function getCanvasPoint(event, canvas) {
-  const rect = canvas.getBoundingClientRect();
-  return {
-    x: clamp(((event.clientX - rect.left) / rect.width) * canvas.width, 0, canvas.width),
-    y: clamp(((event.clientY - rect.top) / rect.height) * canvas.height, 0, canvas.height)
-  };
 }
 
 function paintTerrain(levelIndex, sectionIndex, x, y, lastX = null, lastY = null) {
@@ -429,7 +416,7 @@ function drawSection(levelIndex, sectionIndex) {
   ctx.fillStyle = '#f4f6ff';
   ctx.font = '18px monospace';
   ctx.fillText(
-    `${level.title} | strip ${sectionIndex + 1}/${level.segments.length} | solidi ${spans.length} | buchi ${gaps.length}`,
+    `${level.title} | area ${sectionIndex + 1}/${level.segments.length} | solidi ${spans.length} | buchi ${gaps.length}`,
     24,
     35
   );
@@ -469,40 +456,76 @@ function buildData() {
   };
 }
 
-async function saveToSQLiteAndLocalStorage() {
-  const data = buildData();
-  const json = JSON.stringify(data, null, 2);
-
-  try {
-    const response = await fetch('/api/terrain', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: json
-    });
-    if (response.ok) {
-      setStatus('Salvato in SQLite + localStorage');
-    }
-  } catch {
-    setStatus('SQLite non disponibile, salvo solo in localStorage');
-  }
-
-  window.localStorage.setItem(STORAGE_KEY, json);
-  state.lastJson = json;
-  state.dirty = false;
+function markDirty() {
+  state.dirty = true;
+  setStatus('Modifiche non salvate', 'warn');
 }
 
-function downloadJson() {
-  const json = JSON.stringify(buildData(), null, 2);
-  const blob = new Blob([json], { type: 'application/json' });
-  const url = URL.createObjectURL(blob);
+// Un solo messaggio per tutti i salvataggi, e dice la verità su dove sono finiti.
+function reportSave(result) {
+  const done = result.server || result.device;
+  if (result.server) setStatus('Salvato sul server di sviluppo', 'good');
+  else if (result.device && storageMode === 'server') setStatus('Server non raggiungibile: salvato solo su questo dispositivo', 'warn');
+  else if (result.device) setStatus('Salvato su questo dispositivo', 'good');
+  else if (result.full) setStatus('Non salvato: lo spazio del browser è pieno. Esporta le modifiche in un file', 'bad');
+  else setStatus('Non salvato: il browser non lo permette (navigazione privata?). Esporta le modifiche in un file', 'bad');
+  return done;
+}
+
+async function saveTerrain() {
+  if (reportSave(await save('terrain', buildData()))) state.dirty = false;
+}
+
+function showStorageMode() {
+  const badge = document.getElementById('mode-badge');
+  const note = document.getElementById('mode-note');
+  const server = storageMode === 'server';
+  badge.textContent = server ? 'Server di sviluppo' : 'Solo questo dispositivo';
+  note.textContent = server
+    ? 'Le modifiche si salvano nel database del server locale, con una copia in questo browser.'
+    : 'Le modifiche restano in questo browser e cambiano il gioco solo qui. Se cancelli i dati del sito si perdono: esportale in un file per conservarle o portarle altrove.';
+}
+
+// Un file solo con tutto: terreno, stelle, nemici e disegni.
+function exportFile() {
+  const content = { format: FILE_FORMAT, game: VERSION, terrain: buildData(), sprites: spriteState.overrides };
+  const url = URL.createObjectURL(new Blob([JSON.stringify(content)], { type: 'application/json' }));
   const anchor = document.createElement('a');
   anchor.href = url;
-  anchor.download = 'terrain.json';
+  anchor.download = 'famiglia-in-avventura-modifiche.json';
   document.body.appendChild(anchor);
   anchor.click();
   anchor.remove();
-  URL.revokeObjectURL(url);
-  setStatus('JSON esportato');
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+  setStatus('File esportato', 'good');
+}
+
+async function importFile(file) {
+  let data;
+  try {
+    data = JSON.parse(await file.text());
+  } catch {
+    setStatus('Questo file non è leggibile: serve quello creato con Esporta', 'bad');
+    return;
+  }
+  const whole = data?.format === FILE_FORMAT;
+  const terrain = whole ? data.terrain : data; // vanno bene anche i vecchi file del solo terreno
+  if (!Array.isArray(terrain?.levels) && !Array.isArray(terrain?.terrainProfiles)) {
+    setStatus('Questo file non contiene livelli del gioco', 'bad');
+    return;
+  }
+  if (!confirm('Il file sostituisce le modifiche presenti qui. Continuo?')) return;
+  loadTerrainFromSource(migrateTerrain(terrain, terrainDefaults));
+  const results = [await save('terrain', buildData())];
+  if (whole) {
+    spriteState.overrides = migrateOverrides(data.sprites);
+    results.push(await save('sprites', spriteState.overrides));
+  }
+  buildSpriteGrid();
+  buildEntList();
+  renderEntCanvas();
+  const failed = results.find((r) => !r.device && !r.server);
+  if (reportSave(failed || results[0])) setStatus('File importato e salvato', 'good');
 }
 
 async function copyJson() {
@@ -511,48 +534,19 @@ async function copyJson() {
   setStatus('JSON copiato');
 }
 
-async function loadTerrainFromSource(data) {
-  const normalized = normalizeTerrainData(data);
-  state.levels = normalized.levels.map((level, index) => ({
-    ...LEVEL_CONFIGS[index],
+function loadTerrainFromSource(data) {
+  state.levels = normalizeTerrainData(data).levels.map((level, index) => ({
     ...level,
-    terrainSamples: level.terrainProfiles.map((points, sectionIndex) =>
-      pointsToSamples(points, levelHeight(index, sectionIndex))
-    ),
+    terrainSamples: level.terrainProfiles.map((points, sectionIndex) => pointsToSamples(points, levelHeight(index, sectionIndex)))
   }));
-  state.lastJson = JSON.stringify(buildData(), null, 2);
   state.dirty = false;
   syncLevelView();
 }
 
 async function loadInitialTerrain() {
-  try {
-    const response = await fetch('/api/terrain', { cache: 'no-store' });
-    if (response.ok) {
-      const data = migrateTerrain(await response.json(), terrainDefaults);
-    if (data) {
-      await loadTerrainFromSource(data);
-      setStatus('Caricato da SQLite');
-      return;
-      }
-    }
-  } catch {
-    // fall through to localStorage
-  }
-
-  const saved = window.localStorage.getItem(STORAGE_KEY);
-  if (saved) {
-    try {
-      await loadTerrainFromSource(migrateTerrain(JSON.parse(saved), terrainDefaults));
-      setStatus('Caricato da localStorage');
-      return;
-    } catch {
-      // fall through
-    }
-  }
-
-  await loadTerrainFromSource({ levels: DEFAULT_LEVEL_DATA });
-  setStatus('Caricato da valori predefiniti');
+  const saved = migrateTerrain(await load('terrain'), terrainDefaults);
+  loadTerrainFromSource(saved);
+  setStatus(saved ? 'Caricate le tue modifiche' : 'Livelli originali');
 }
 
 function pointerToSectionAction(event, canvas) {
@@ -582,7 +576,7 @@ function installCanvasEvents(canvas) {
     };
     if (state.mode === 'terrain') {
       paintTerrain(levelIndex, sectionIndex, x, y);
-      state.dirty = true;
+      markDirty();
       drawActiveLevel();
     }
   });
@@ -597,7 +591,7 @@ function installCanvasEvents(canvas) {
       paintTerrain(levelIndex, sectionIndex, x, y, state.drag.lastX, state.drag.lastY);
       state.drag.lastX = x;
       state.drag.lastY = y;
-      state.dirty = true;
+      markDirty();
       drawActiveLevel();
     }
   });
@@ -610,11 +604,11 @@ function installCanvasEvents(canvas) {
     const { x } = pointerToSectionAction(event, canvas);
     if (state.drag.mode === 'gap') {
       addGap(levelIndex, sectionIndex, state.drag.startX, x);
-      state.dirty = true;
+      markDirty();
       drawActiveLevel();
     } else if (state.drag.mode === 'erase') {
       addSolidRange(levelIndex, sectionIndex, state.drag.startX, x);
-      state.dirty = true;
+      markDirty();
       drawActiveLevel();
     }
     state.drag = null;
@@ -626,37 +620,29 @@ function installCanvasEvents(canvas) {
 }
 
 async function resetAll() {
-  try {
-    await fetch('/api/terrain', { method: 'DELETE' });
-  } catch {
-    // ignore
-  }
-  window.localStorage.removeItem(STORAGE_KEY);
-  await loadTerrainFromSource({ levels: DEFAULT_LEVEL_DATA });
-  setStatus('Ripristinato ai valori predefiniti');
+  await clear('terrain');
+  loadTerrainFromSource(null);
+  setStatus('Tornato ai livelli originali', 'good');
 }
 
 elements.terrain.addEventListener('click', () => setMode('terrain'));
 elements.gap.addEventListener('click', () => setMode('gap'));
 elements.erase.addEventListener('click', () => setMode('erase'));
 elements.saveLocal.addEventListener('click', () => {
-  saveToSQLiteAndLocalStorage().catch(() => setStatus('Salvataggio non disponibile'));
+  saveTerrain();
 });
-elements.download.addEventListener('click', downloadJson);
+elements.download.addEventListener('click', exportFile);
+document.getElementById('import-btn').addEventListener('click', () => elements.import.click());
 elements.copy.addEventListener('click', () => {
   copyJson().catch(() => setStatus('Copia non disponibile'));
 });
 elements.reset.addEventListener('click', () => {
-  resetAll().catch(() => setStatus('Reset non disponibile'));
+  if (confirm('Riportare terreno, stelle e nemici di tutti i livelli a come erano all\'inizio?')) resetAll();
 });
 elements.import.addEventListener('change', async () => {
   const file = elements.import.files?.[0];
-  if (!file) {
-    return;
-  }
-  const text = await file.text();
-  await loadTerrainFromSource(migrateTerrain(JSON.parse(text), terrainDefaults));
-  setStatus('Importato da file');
+  elements.import.value = '';
+  if (file) await importFile(file);
 });
 
 elements.levelButtons.forEach((button, index) => {
@@ -667,7 +653,6 @@ elements.levelButtons.forEach((button, index) => {
 //  SPRITE & BACKGROUNDS EDITOR
 // ═══════════════════════════════════════════════════════
 
-const SPRITES_API_PATH = '/api/sprites';
 
 const GAME_PALETTE = [
   '#03192f','#f39b19','#00233d','#954a8f','#f2b35f','#d86d71','#2b3d19','#49622f',
@@ -728,37 +713,12 @@ const spriteState = {
 
 // ── Override persistence ──────────────────────────────
 
-function loadOverridesFromStorage() {
-  try {
-    const raw = window.localStorage.getItem(SPRITE_OVERRIDES_KEY);
-    spriteState.overrides = migrateOverrides(raw ? JSON.parse(raw) : {});
-  } catch { spriteState.overrides = {}; }
-}
-
-async function loadOverridesFromServer() {
-  try {
-    const r = await fetch(SPRITES_API_PATH, { cache: 'no-store' });
-    if (r.ok) {
-      const data = await r.json();
-      if (data && typeof data === 'object') {
-        spriteState.overrides = migrateOverrides(data);
-        window.localStorage.setItem(SPRITE_OVERRIDES_KEY, JSON.stringify(spriteState.overrides));
-        return;
-      }
-    }
-  } catch { /* fall through */ }
-  loadOverridesFromStorage();
+async function loadOverridesFromStorage() {
+  spriteState.overrides = migrateOverrides(await load('sprites'));
 }
 
 async function saveOverrides() {
-  window.localStorage.setItem(SPRITE_OVERRIDES_KEY, JSON.stringify(spriteState.overrides));
-  try {
-    await fetch(SPRITES_API_PATH, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(spriteState.overrides)
-    });
-  } catch { /* server unavailable, localStorage is enough */ }
+  reportSave(await save('sprites', spriteState.overrides));
 }
 
 // ── PixelEditor class ─────────────────────────────────
@@ -791,7 +751,7 @@ class PixelEditor {
         this.source = document.createElement('canvas');
         this.source.width  = img.naturalWidth  || img.width;
         this.source.height = img.naturalHeight || img.height;
-        const ctx = this.source.getContext('2d');
+        const ctx = this.source.getContext('2d', { willReadFrequently: true });
         ctx.clearRect(0, 0, this.source.width, this.source.height);
         ctx.drawImage(img, 0, 0);
         this._recalcZoom();
@@ -856,7 +816,7 @@ class PixelEditor {
   }
 
   _pushUndo() {
-    const ctx = this.source.getContext('2d');
+    const ctx = this.source.getContext('2d', { willReadFrequently: true });
     this.undoStack.push(ctx.getImageData(0, 0, this.source.width, this.source.height));
     if (this.undoStack.length > 50) this.undoStack.shift();
     this.redoStack = [];
@@ -864,7 +824,7 @@ class PixelEditor {
 
   undo() {
     if (!this.undoStack.length) return;
-    const ctx = this.source.getContext('2d');
+    const ctx = this.source.getContext('2d', { willReadFrequently: true });
     this.redoStack.push(ctx.getImageData(0, 0, this.source.width, this.source.height));
     ctx.putImageData(this.undoStack.pop(), 0, 0);
     this.render();
@@ -872,7 +832,7 @@ class PixelEditor {
 
   redo() {
     if (!this.redoStack.length) return;
-    const ctx = this.source.getContext('2d');
+    const ctx = this.source.getContext('2d', { willReadFrequently: true });
     this.undoStack.push(ctx.getImageData(0, 0, this.source.width, this.source.height));
     ctx.putImageData(this.redoStack.pop(), 0, 0);
     this.render();
@@ -881,7 +841,7 @@ class PixelEditor {
   _setPixel(x, y) {
     const w = this.source.width, h = this.source.height;
     if (x < 0 || y < 0 || x >= w || y >= h) return;
-    const ctx = this.source.getContext('2d');
+    const ctx = this.source.getContext('2d', { willReadFrequently: true });
     if (this.tool === 'eraser') {
       ctx.clearRect(x, y, 1, 1);
     } else {
@@ -905,7 +865,7 @@ class PixelEditor {
 
   _floodFill(sx, sy) {
     const w = this.source.width, h = this.source.height;
-    const ctx = this.source.getContext('2d');
+    const ctx = this.source.getContext('2d', { willReadFrequently: true });
     const data = ctx.getImageData(0, 0, w, h);
     const px = data.data;
     const ti = (sx + sy * w) * 4;
@@ -940,7 +900,7 @@ class PixelEditor {
   }
 
   _eyedrop(x, y) {
-    const ctx = this.source.getContext('2d');
+    const ctx = this.source.getContext('2d', { willReadFrequently: true });
     const d = ctx.getImageData(x, y, 1, 1).data;
     if (d[3] === 0) return;
     const hex = '#' + [d[0], d[1], d[2]].map(v => v.toString(16).padStart(2, '0')).join('');
@@ -1312,7 +1272,7 @@ function buildEntList() {
     rmBtn.title = 'Rimuovi';
     rmBtn.addEventListener('click', () => {
       const idx = allItems.indexOf(item);
-      if (idx >= 0) { allItems.splice(idx, 1); state.dirty = true; }
+      if (idx >= 0) { allItems.splice(idx, 1); markDirty(); }
       buildEntList();
       renderEntCanvas();
     });
@@ -1407,9 +1367,7 @@ function initEntityEditor() {
 
   // Save
   document.getElementById('ent-save-btn')?.addEventListener('click', async () => {
-    await saveToSQLiteAndLocalStorage();
-    const el = document.getElementById('ent-status');
-    if (el) { el.textContent = 'Salvato!'; setTimeout(() => { el.textContent = ''; }, 2000); }
+    await saveTerrain();
   });
 
   // Clear section
@@ -1419,23 +1377,23 @@ function initEntityEditor() {
     for (let i = arr.length - 1; i >= 0; i--) {
       if (Number(arr[i].section) === ent.sectionIndex) arr.splice(i, 1);
     }
-    if (arr.length < before) state.dirty = true;
+    if (arr.length < before) markDirty();
     buildEntList();
     renderEntCanvas();
   });
 
   // Reset to defaults
   document.getElementById('ent-reset-btn')?.addEventListener('click', () => {
-    if (!confirm('Resettare entità del livello corrente ai valori di default?')) return;
+    if (!confirm('Riportare stelle e nemici di questo livello a come erano all\'inizio?')) return;
     const level = state.levels[ent.levelIndex];
     if (!level) return;
     level.collectibles = deepClone(DEFAULT_LEVEL_DATA[ent.levelIndex].collectibles);
     level.enemies = deepClone(DEFAULT_LEVEL_DATA[ent.levelIndex].enemies);
-    state.dirty = true;
+    markDirty();
     buildEntList();
     renderEntCanvas();
     const el = document.getElementById('ent-status');
-    if (el) { el.textContent = 'Reset eseguito'; setTimeout(() => { el.textContent = ''; }, 2000); }
+    if (el) { el.textContent = 'Ripristinato: premi Salva per confermare'; setTimeout(() => { el.textContent = ''; }, 2000); }
   });
 
   // Canvas click: add or remove entity
@@ -1471,7 +1429,7 @@ function initEntityEditor() {
         allItems.push({ section: ent.sectionIndex, x: Math.round(worldX), type: ent.enemyType });
       }
     }
-    state.dirty = true;
+    markDirty();
     buildEntList();
     renderEntCanvas();
   });
@@ -1507,11 +1465,11 @@ function switchMainTab(tab) {
     panelTerrain?.classList.remove('panel-hidden');
     terrainCtrl?.classList.remove('panel-hidden');
     tabTerrain?.classList.add('active');
-    if (topbarDesc) topbarDesc.textContent = 'Terreno: disegna la linea verde. Buco: trascina per aprire un vuoto. Ripara buco: trascina sopra il vuoto per richiuderlo. Salva in localStorage oppure esporta il JSON che il gioco legge automaticamente.';
+    if (topbarDesc) topbarDesc.textContent = 'Terreno: disegna la linea verde. Vuoto: trascina per aprire un buco. Ripara buco: trascina sopra il vuoto per richiuderlo. Poi premi Salva nel gioco.';
   } else if (tab === 'entities') {
     panelEntities?.classList.remove('panel-hidden');
     tabEntities?.classList.add('active');
-    if (topbarDesc) topbarDesc.textContent = 'Entità: clicca sul canvas per aggiungere gemme o nemici. Clicca su un\'entità esistente per rimuoverla. Salva per esportare il JSON.';
+    if (topbarDesc) topbarDesc.textContent = 'Tocca lo sfondo per aggiungere una stella o un nemico, tocca un elemento per toglierlo. Poi premi Salva.';
     buildEntLevelTabs();
     buildEntSectionTabs();
     buildEntTypeTabs();
@@ -1520,7 +1478,7 @@ function switchMainTab(tab) {
   } else {
     panelSprites?.classList.remove('panel-hidden');
     tabSprites?.classList.add('active');
-    if (topbarDesc) topbarDesc.textContent = 'Visualizza, sostituisci e modifica pixel per pixel ogni sprite del gioco. Le modifiche vengono salvate localmente e caricate automaticamente dal gioco.';
+    if (topbarDesc) topbarDesc.textContent = 'Visualizza, sostituisci e modifica pixel per pixel ogni sprite del gioco. Il gioco usa subito i disegni salvati.';
     buildEntityTabs();
     buildSpriteGrid();
   }
@@ -1586,7 +1544,6 @@ function initSpriteEditor() {
     const dataURL = pixelEditor.toDataURL();
     if (!dataURL) return;
     await saveSpriteOverride(spriteState.editingKey, dataURL);
-    setStatus('Sprite salvato');
   });
 
   // Upload PNG replacement
@@ -1622,6 +1579,7 @@ function initSpriteEditor() {
 // ═══════════════════════════════════════════════════════
 
 async function init() {
+  showStorageMode();
   await loadLevelFiles();
   for (let i = 0; i < LEVEL_CONFIGS.length; i++) {
     await loadBackgroundImages(i);
@@ -1631,7 +1589,7 @@ async function init() {
   setMode('terrain');
   setActiveLevel(0);
 
-  await loadOverridesFromServer();
+  await loadOverridesFromStorage();
   initSpriteEditor();
   initEntityEditor();
 }
@@ -1640,3 +1598,5 @@ init().catch((error) => {
   console.error(error);
   setStatus('Non riesco a caricare l\'editor: controlla la connessione e ricarica la pagina');
 });
+
+window.addEventListener('beforeunload', (event) => { if (state.dirty) event.preventDefault(); });
