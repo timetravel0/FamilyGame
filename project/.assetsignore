@@ -1,0 +1,10 @@
+# Server-side and development files never go online: the static site is the
+# game and the editor only. Do not remove entries without checking what
+# would be served.
+server.js
+package.json
+package-lock.json
+.gitignore
+SERVER-README.md
+game-data.db
+node_modules
