@@ -8,7 +8,7 @@ export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // Usa il Chrome già installato; CHROME_PATH per indicarne un altro.
 export async function open(folder = 'dist') {
-  const site = await serve(path.join(root, folder));
+  const site = await serve(path.resolve(root, folder));
   const known = [process.env.CHROME_PATH, '/usr/bin/google-chrome', '/usr/bin/chromium'].find((p) => p && fs.existsSync(p));
   const options = { args: ['--mute-audio', ...(process.getuid?.() === 0 ? ['--no-sandbox'] : [])] };
   const browser = await chromium.launch(known ? { ...options, executablePath: known } : { ...options, channel: 'chrome' })
@@ -28,7 +28,7 @@ export async function page(browser, { width = 390, height = 844, touch = true, e
     // Solo nel test: aggiunge in coda al modulo una finestra sullo stato interno. Il file su disco non cambia.
     await p.route('**/main.js', async (route) => {
       const response = await route.fetch();
-      const body = `${await response.text()}\n;window.__fg = { game, controls, ui, setControlState, setGameScreen, updateGame, confirmCharacterSelection, retry: retryFromArea, surf: getTerrainSurfaceAt, place: placeFamilyAt, get areas() { return LEVEL_SEGMENTS.length; } };`;
+      const body = `${await response.text()}\n;window.__fg = { game, controls, ui, setControlState, setGameScreen, updateGame, confirmCharacterSelection, retry: retryFromArea, surf: getTerrainSurfaceAt, place: placeFamilyAt, loadLevel: loadLevelState, ready: assetsReady, scaleOf: (s) => sectionScale(getCurrentLevelDefinition(), s), get areas() { return LEVEL_SEGMENTS.length; } };`;
       await route.fulfill({ response, body, headers: { ...response.headers(), 'content-length': String(Buffer.byteLength(body)) } });
     });
   }
