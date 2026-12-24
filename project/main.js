@@ -894,12 +894,23 @@ function loadLevelState(levelIndex) {
   showMessage(level.startMessage, 3);
 }
 
+// Passaggio d'area: l'ultima inquadratura sfuma nella nuova. Il suolo resta alla stessa altezza
+// e le barre non si muovono, quindi cambia solo il paesaggio.
+const lastView = document.createElement('canvas');
+function dissolveFromHere() {
+  lastView.width = WIDTH;
+  lastView.height = HUD_BOTTOM - HUD_TOP;
+  lastView.getContext('2d').drawImage(canvas, 0, -HUD_TOP);
+  game.transition = { progress: 0, duration: 0.5 };
+}
+
 function advanceToNextLevel() {
   if (game.currentLevelIndex + 1 >= levelDefinitions.length) {
     game.completed = true;
     setGameScreen(GAME_SCREENS.WIN);
     return;
   }
+  dissolveFromHere();
   loadLevelState(game.currentLevelIndex + 1);
   game.lives = Math.max(game.lives, START_LIVES); // livello nuovo, cuori pieni
   spawnText(game.cameraX + VIEW_WIDTH / 2, HEIGHT / 2, 'NUOVO LIVELLO!', palette.energy, 1.1);
@@ -960,6 +971,7 @@ function resetGame() {
   game.messageTimer = 0;
   game.lastCheckpointSoundX = SECTION_START_X;
   game.family = [];
+  game.transition = null;
   loadLevelState(0);
   game.jumpLock = false;
   game.jumpBuffer = 0;
@@ -1683,14 +1695,10 @@ function updateGame(dt) {
   // Vale anche in salto: prima chi saltava sul bordo usciva dallo schermo e restava bloccato
   if (player.x >= SECTION_END_X) {
     if (game.currentSection < LEVEL_SEGMENTS.length - 1) {
-      const offscreen = document.createElement('canvas');
-      offscreen.width = WIDTH;
-      offscreen.height = HEIGHT;
-      offscreen.getContext('2d').drawImage(canvas, 0, 0);
+      dissolveFromHere();
       placeFamilyAtSectionStart(game.currentSection + 1);
       inBackground(loadLevelArt(game.currentLevelIndex + 1));
       showMessage(`Area ${game.currentSection + 1} di ${LEVEL_SEGMENTS.length}`);
-      game.transition = { progress: 0, duration: 0.55, offscreen };
       spawnText(game.cameraX + VIEW_WIDTH / 2, HEIGHT / 2, 'AVANTI!', palette.energy, 1.2);
       return;
     }
@@ -1873,24 +1881,6 @@ function renderScene(t) {
   ctx.clearRect(0, 0, WIDTH, HEIGHT);
   ctx.imageSmoothingEnabled = false;
 
-  if (game.transition) {
-    const p = Math.min(1, game.transition.progress);
-    const eased = 1 - (1 - p) * (1 - p);
-    const offset = Math.round(WIDTH * eased);
-    ctx.save();
-    ctx.translate(WIDTH - offset, 0);
-    drawWorld(t);
-    drawSparkles(t);
-    drawBottomPanels();
-    drawHUD();
-    ctx.restore();
-    ctx.save();
-    ctx.translate(-offset, 0);
-    ctx.drawImage(game.transition.offscreen, 0, 0);
-    ctx.restore();
-    return;
-  }
-
   switch (game.screen) {
     case GAME_SCREENS.TITLE_SCREEN:
       drawTitleScreen(t);
@@ -1902,6 +1892,12 @@ function renderScene(t) {
 
     case GAME_SCREENS.PLAYING:
       drawWorld(t);
+      if (game.transition) {
+        const p = game.transition.progress;
+        ctx.globalAlpha = 1 - p * p * (3 - 2 * p);
+        ctx.drawImage(lastView, 0, HUD_TOP);
+        ctx.globalAlpha = 1;
+      }
       drawSparkles(t);
       drawBottomPanels();
       drawHUD();

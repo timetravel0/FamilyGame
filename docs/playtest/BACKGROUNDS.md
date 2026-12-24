@@ -113,3 +113,16 @@ Sui gradini il terreno è una rampa: i piedi possono scostarsi di pochi pixel da
 Il bot ora giudica una stella «alta» rispetto al suolo sotto di lei, non a una quota fissa: il suolo non è più piatto.
 
 ![Gradini, ponte e buca](bg-m3.webp)
+
+## M4: transizioni e parallasse (v1.11.0)
+
+- **Passaggio d'area in dissolvenza** (0,5 s): l'ultima inquadratura sfuma nella nuova. Il suolo d'ingresso sta alla
+  stessa altezza in tutte le aree e le barre restano ferme, quindi cambia solo il paesaggio. Prima scorreva via
+  tutto lo schermo, barre comprese. Vale anche tra livello 1 e livello 2.
+- **Parallasse:** cielo e monti lontani scorrono a un quarto della scena. Costa 34–41 KB per area.
+- Fotogramma mediano 16,6 ms, 95° percentile 18,2 ms (v1.7.0: 16,7 e 17,4): 60 fps su Chromium.
+
+**Residuo:** all'uscita dell'area 1-2 si è in cima ai gradini e nell'area 3 si riparte dalla strada. Il suolo combacia
+all'ingresso, non in quel punto: la dissolvenza lo copre.
+
+![Dall'area 1 alla 2](bg-m4.webp)
