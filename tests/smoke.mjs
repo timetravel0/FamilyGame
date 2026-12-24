@@ -16,7 +16,7 @@ phone.on('requestfinished', async (r) => { const s = await r.sizes().catch(() =>
 await phone.goto(site.url);
 const screen = (p) => p.evaluate(() => document.body.dataset.screen);
 const pixels = (p) => p.evaluate(() => { const c = Object.assign(document.createElement('canvas'), { width: 1080, height: 1440 }).getContext('2d', { willReadFrequently: true }); c.drawImage(document.getElementById('game'), 0, 0); const d = c.getImageData(0, 200, 1080, 900).data; const s = new Set(); for (let i = 0; i < d.length; i += 4004) s.add((d[i] >> 4) + ',' + (d[i + 1] >> 4) + ',' + (d[i + 2] >> 4)); return s.size; });
-const tap = async (x, y) => { const box = await phone.locator('#game').boundingBox(); await phone.touchscreen.tap(box.x + box.width * x / 1080, box.y + box.height * y / 1440); await sleep(250); };
+const tap = async (x, y) => { const box = await phone.locator('#game').boundingBox(); const h = await phone.evaluate(() => document.getElementById('game').height); await phone.touchscreen.tap(box.x + box.width * x / 1080, box.y + box.height * y / h); await sleep(250); };
 await phone.waitForSelector('#loading', { state: 'detached', timeout: 15000 });
 const before = bytes;
 check('il titolo si apre', await screen(phone) === 'titleScreen');

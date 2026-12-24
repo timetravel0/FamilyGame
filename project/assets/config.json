@@ -36,8 +36,8 @@
   "display": {
     "width": 1080,
     "height": 1440,
-    "sectionStartX": 220,
-    "sectionEndXOffset": 180,
+    "sectionStartX": 520,
+    "sectionEndXOffset": 440,
     "overlayFadeSpeed": 4,
     "overlayMaxAlpha": 0.78
   },

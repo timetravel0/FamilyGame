@@ -6,14 +6,18 @@ Niente account, niente pubblicità, nessun dato raccolto.
 
 ## Come si gioca
 
+Il telefono si tiene come si vuole: in orizzontale il gioco è a tutto schermo e si vede più mondo.
+
 | | Telefono | Computer |
 |---|---|---|
-| Correre | ◀ ▶ | frecce, oppure `A` `D` |
-| Saltare | SALTA | `Spazio` |
-| Andare più veloci | Corri | `Maiusc` |
-| Abilità dell'eroe | Abilità | `F` |
+| Camminare | pollice sullo stick, trascina di poco | frecce, oppure `A` `D` |
+| Correre | trascina fino all'anello | `Maiusc` |
+| Saltare | SALTA, o un punto qualsiasi di quella metà | `Spazio` |
+| Abilità dell'eroe | pulsante tondo col suo colore | `F` |
 | Cambiare eroe (con Famiglia) | Cambia | `Q` `E` |
 | Pausa | pulsante in alto | `Esc` |
+
+In pausa si scelgono comandi per mancini e comandi grandi.
 
 Arriva in fondo a ogni area, salta la buca e salta in testa ai nemici. Se finisci le vite
 riparti dall'area dove eri arrivato, con le stelle già prese.
@@ -35,7 +39,7 @@ dell'editor in SQLite c'è il server facoltativo: vedi `project/SERVER-README.md
 | Comando | Cosa fa |
 |---|---|
 | `npm test` | costruisce `dist/`, la apre in Chrome, arriva a giocare, fallisce a ogni errore in console |
-| `npm run test:all` | in più: testi sovrapposti su 9 formati, difficoltà misurata con 500 partite |
+| `npm run test:all` | in più: 13 formati nei due versi, comandi con più dita, difficoltà misurata con 500 partite |
 | `npm run build` | prepara `dist/`, esattamente ciò che va online |
 | `npm run preview` | prova `dist/` nel runtime di Cloudflare, sul proprio computer |
 | `npm run art` | rigenera gli asset leggeri da `art/` (fondali: vedi `tools/scenes/README.md`) |

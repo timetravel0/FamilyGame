@@ -8,7 +8,7 @@ const root = path.resolve(import.meta.dirname, '..');
 const from = path.join(root, 'project');
 const dist = path.join(root, 'dist');
 // Il server di sviluppo (server.js, package.json) resta fuori.
-const SHIP = ['index.html', 'terrain-editor.html', '404.html', '_headers', 'main.js', 'ui.js', 'assets.js', 'level-data.js',
+const SHIP = ['index.html', 'terrain-editor.html', '404.html', '_headers', 'main.js', 'ui.js', 'controls.js', 'assets.js', 'level-data.js',
   'storage.js', 'runtime.js', 'version.js', 'audio.js', 'terrain-editor.js', 'fonts', 'assets'];
 const MAX_FILE = 500 * 1024;
 const MAX_TOTAL = 5 * 1024 * 1024;

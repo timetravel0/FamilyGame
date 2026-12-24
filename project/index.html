@@ -13,6 +13,7 @@
     <link rel="stylesheet" href="./fonts/fonts.css" />
     <link rel="modulepreload" href="./assets.js" />
     <link rel="modulepreload" href="./ui.js" />
+    <link rel="modulepreload" href="./controls.js" />
     <link rel="modulepreload" href="./level-data.js" />
     <link rel="modulepreload" href="./audio.js" />
     <link rel="modulepreload" href="./version.js" />
@@ -25,9 +26,6 @@
         --gold: #ffd23f;
         --rose: #ff5b78;
         --line: #4a3a78;
-        --head: 40px;   /* barra titolo */
-        --ctl: 0px;     /* spazio riservato ai controlli touch */
-        --pad: 8px;
         --st: env(safe-area-inset-top, 0px);
         --sb: env(safe-area-inset-bottom, 0px);
         --sl: env(safe-area-inset-left, 0px);
@@ -41,12 +39,6 @@
         background: radial-gradient(1200px 600px at 50% -10%, #2a2150 0%, #160f2c 55%, #0e0a1f 100%);
         font-family: "Baloo 2", system-ui, sans-serif;
         color: var(--cream);
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        justify-content: center;
-        gap: var(--pad);
-        padding: calc(var(--pad) + var(--st)) calc(var(--pad) + var(--sr)) calc(var(--pad) + var(--sb)) calc(var(--pad) + var(--sl));
         touch-action: manipulation;
         -webkit-user-select: none;
         user-select: none;
@@ -64,23 +56,17 @@
         background-image: radial-gradient(circle, #fff 1px, transparent 1.4px);
         background-size: 26px 26px;
       }
-      /* La cornice prende tutta l'altezza rimasta dopo titolo e controlli: niente può coprirla. */
-      .wrap {
-        --free: calc(100vh - var(--st) - var(--sb) - var(--pad) * 4 - var(--head) - var(--ctl));
-        --free: calc(100dvh - var(--st) - var(--sb) - var(--pad) * 4 - var(--head) - var(--ctl));
-        position: relative;
-        z-index: 1;
-        width: min(100%, calc(var(--free) * 0.75));
-        flex: none;
-      }
-      .titlebar {
-        height: var(--head);
-        margin-bottom: var(--pad);
+      /* Misure e posti li decide layout() in main.js: cornice, barra e comandi non si coprono mai. */
+      #bar {
+        position: fixed;
+        z-index: 7;
         display: flex;
         align-items: center;
         gap: 8px;
+        pointer-events: none;
       }
-      .titlebar h1 {
+      #bar > * { pointer-events: auto; }
+      #bar h1 {
         flex: 1;
         min-width: 0;
         margin: 0;
@@ -88,10 +74,12 @@
         color: var(--gold);
         text-shadow: 0 2px 0 #b97600;
       }
+      /* A tutto schermo il titolo è già nel disegno */
+      body.wide #bar h1 { visibility: hidden; }
       .bar-btn {
         flex: none;
         min-width: 44px;
-        height: 36px;
+        height: 40px;
         padding: 0 12px;
         display: inline-flex;
         align-items: center;
@@ -107,15 +95,9 @@
       }
       .bar-btn:active { transform: translateY(3px); box-shadow: none; }
       .bar-btn svg { width: 16px; height: 16px; }
-      #frame {
-        position: relative;
-        width: 100%;
-        aspect-ratio: 1080 / 1440;
-        border-radius: 14px;
-        overflow: hidden;
-        background: #0b0a18;
-        box-shadow: 0 0 0 3px #120e26, 0 0 0 6px #2c2350, 0 18px 40px rgba(0,0,0,.55);
-      }
+      #pause-btn { width: 48px; height: 44px; }
+      #frame { position: fixed; z-index: 1; overflow: hidden; background: #0b0a18; }
+      body.tall #frame { border-radius: 14px; box-shadow: 0 0 0 3px #120e26, 0 0 0 6px #2c2350, 0 18px 40px rgba(0,0,0,.55); }
       #loading {
         position: fixed; inset: 0; z-index: 20; padding: 24px;
         display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px;
@@ -133,119 +115,92 @@
       canvas { display: block; width: 100%; height: 100%; touch-action: none; }
       #vignette { position: absolute; inset: 0; pointer-events: none; z-index: 5; }
       #vignette { box-shadow: inset 0 0 60px rgba(0,0,0,.3); }
-      #keys {
-        z-index: 1;
-        margin: 0;
-        height: 24px;
-        font-size: 15px;
-        line-height: 24px;
-        font-weight: 600;
-        color: #c9bff0;
-        white-space: nowrap;
-      }
-      #keys b { color: var(--gold); font-weight: 800; }
 
-      /* ── Controlli touch ─────────────────────────────── */
-      #touch { display: none; }
-      #tc-move, #tc-actions { touch-action: none; }
-      #tc-move { width: 152px; flex: none; }
-      #tc-lr {
-        height: 88px;
-        border-radius: 18px;
-        background: rgba(36, 26, 58, .92);
-        border: 2px solid var(--line);
-        display: grid;
-        grid-template-columns: 1fr 1fr;
-        overflow: hidden;
-        box-shadow: 0 4px 0 #110a22;
+      /* ── Comandi touch ───────────────────────────────── */
+      #touch { display: none; position: fixed; left: 0; right: 0; bottom: 0; z-index: 4; touch-action: none; }
+      body[data-input="touch"][data-screen="playing"] #touch { display: block; }
+      #zone-move, #zone-act { position: absolute; bottom: 0; touch-action: none; }
+      #zone-move { inset-inline-start: 0; width: 46%; top: 0; }
+      #zone-act { inset-inline-end: 0; width: 54%; top: 0; }
+      /* A tutto schermo le zone lasciano libera la fascia con stelle, vite e pausa */
+      body.wide #zone-move, body.wide #zone-act { top: 24%; }
+      #stick, .round { --side: calc(max(var(--sl), var(--sr), 6px) + 14px); position: absolute; border-radius: 50%; }
+      #stick {
+        inset-inline-start: var(--side);
+        bottom: calc(max(var(--sb), 6px) + 8px);
+        width: calc(104px * var(--k));
+        height: calc(104px * var(--k));
+        pointer-events: none;
+        background: rgba(18, 10, 34, .42);
+        border: 3px solid rgba(255, 244, 214, .42);
+        opacity: .8;
       }
-      .tc-arrow { display: flex; align-items: center; justify-content: center; opacity: .6; }
-      .tc-arrow svg { width: 34px; height: 34px; }
-      .tc-arrow.active { opacity: 1; background: rgba(255,255,255,.15); }
-      .tc-left-arrow { border-right: 1px solid var(--line); }
-      .tc-btn {
-        flex: 1;
-        min-width: 0;
-        height: 60px;
-        padding: 0;
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        justify-content: center;
-        gap: 5px;
-        border: 2px solid #51407f;
-        border-radius: 14px;
-        background: linear-gradient(#3a2c63, #271c45);
-        color: var(--cream);
-        font: 700 12px/1 "Baloo 2", system-ui, sans-serif;
-        box-shadow: 0 4px 0 #181030;
-        touch-action: none;
-        cursor: pointer;
+      #stick::before, #stick::after {
+        content: ""; position: absolute; top: 50%; margin-top: -8px;
+        border: 8px solid transparent;
       }
-      .tc-btn svg { width: 22px; height: 22px; flex: none; }
-      .tc-btn:active, .tc-btn.active { transform: translateY(3px); filter: brightness(1.15); }
-      .tc-down { width: 100%; height: 42px; margin-top: 8px; flex-direction: row; }
-      .tc-down svg { width: 16px; height: 16px; }
-      #tc-actions { flex: 1; max-width: 260px; display: flex; flex-direction: column; gap: 8px; }
-      .tc-row { display: flex; gap: 8px; }
-      .tc-jump {
-        flex: none;
-        width: 100%;
-        height: 70px;
-        flex-direction: row;
-        gap: 10px;
-        background: linear-gradient(#ffd54a, #ffb028);
-        border-color: #ffd54a;
-        color: #3a2300;
-        box-shadow: 0 4px 0 #b56b00;
-        font: 400 14px/1 "Press Start 2P", monospace;
+      #stick::before { left: 0; border-right-color: rgba(255, 244, 214, .75); }
+      #stick::after { right: 0; border-left-color: rgba(255, 244, 214, .75); }
+      #stick.on { opacity: 1; }
+      #stick.run { border-color: var(--gold); }
+      #stick-knob {
+        position: absolute; left: 50%; top: 50%; width: 46%; height: 46%; margin: -23% 0 0 -23%;
+        border-radius: 50%; background: rgba(255, 244, 214, .82); box-shadow: 0 3px 0 rgba(18, 10, 34, .5);
       }
-      .tc-ability { background: linear-gradient(#b78bff, #7d4ad0); border-color: #b78bff; color: #1b0d33; box-shadow: 0 4px 0 #4a2880; }
-      .tc-run { background: linear-gradient(#8fd0ff, #4aa3e8); border-color: #8fd0ff; color: #08263f; box-shadow: 0 4px 0 #2f6ea8; }
-
-      /* Quando si gioca col tocco */
-      body[data-input="touch"] { --ctl: 146px; justify-content: flex-start; }
-      body[data-input="touch"] #touch {
-        z-index: 2;
-        width: min(100%, 460px);
-        margin-top: auto;
-        height: var(--ctl);
-        display: flex;
-        justify-content: space-between;
-        gap: 18px;
+      #stick.run #stick-knob { background: var(--gold); }
+      .round {
+        display: flex; flex-direction: column; align-items: center; justify-content: center;
+        padding: 0; color: var(--cream); touch-action: none; cursor: pointer;
+        font: 800 calc(12px * var(--k))/1 "Baloo 2", system-ui, sans-serif;
+        border: 3px solid rgba(255, 244, 214, .55);
+        background: rgba(18, 10, 34, .6);
       }
-      body[data-input="keys"] { --ctl: 24px; }
-      body[data-input="touch"] #keys { display: none; }
-      /* Sul titolo c'è una sola cosa da fare: toccare lo schermo */
-      body[data-input="touch"][data-screen="titleScreen"] { --ctl: 0px; justify-content: center; }
-      body[data-screen="titleScreen"] #touch { display: none !important; }
-      body[data-screen="titleScreen"] #keys, body[data-screen="titleScreen"] h1 { visibility: hidden; }
+      .round svg { width: 46%; height: 46%; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+      .round span { pointer-events: none; text-shadow: 0 1px 3px #000; white-space: nowrap; }
+      #btn-jump {
+        inset-inline-end: var(--side);
+        bottom: calc(max(var(--sb), 6px) + 8px);
+        width: calc(96px * var(--k)); height: calc(96px * var(--k));
+        background: rgba(255, 180, 40, .9); border-color: #ffe79a; color: #3a2300;
+        font-size: calc(17px * var(--k));
+      }
+      #btn-jump span { text-shadow: none; }
+      #btn-jump.active { background: #ffdf6b; transform: scale(.94); }
+      #btn-ability {
+        --hero: #32b4ea; --ready: 360deg;
+        inset-inline-end: calc(var(--side) + 108px * var(--k));
+        bottom: calc(max(var(--sb), 6px) + 8px);
+        width: calc(72px * var(--k)); height: calc(72px * var(--k));
+        border: 0; padding: 5px; color: #fff;
+        background:
+          radial-gradient(circle closest-side, rgba(30, 18, 56, .95) 0 86%, transparent 87%),
+          conic-gradient(var(--hero) var(--ready), rgba(255, 255, 255, .22) 0);
+      }
+      #btn-ability svg { color: var(--hero); }
+      #btn-ability span { font-size: calc(10.5px * var(--k)); max-width: 86%; white-space: normal; text-align: center; }
+      #btn-ability.waiting svg, #btn-ability.waiting span { opacity: .5; }
+      #btn-ability.active { transform: scale(.94); }
+      #btn-switch {
+        inset-inline-end: calc(var(--side) + 18px * var(--k));
+        bottom: calc(max(var(--sb), 6px) + 8px + 106px * var(--k));
+        width: calc(60px * var(--k)); height: calc(60px * var(--k));
+      }
+      /* `--k` (grandezza) e `--lift` (quanto stanno sollevati) li calcola layout(): i comandi non si toccano su nessuno schermo */
+      #stick, .round { margin-bottom: var(--lift, 0px); }
+      /* Due parole finché non si è provato, poi spariscono */
+      .teach {
+        position: absolute; pointer-events: none; white-space: nowrap;
+        font-size: 15px; font-weight: 800; text-shadow: 0 1px 4px #000, 0 0 8px #000; transition: opacity .3s;
+      }
+      #teach-move { inset-inline-start: calc(max(var(--sl), var(--sr), 6px) + 14px); bottom: calc(max(var(--sb), 6px) + 122px * var(--k) + var(--lift, 0px)); }
+      body.wide #teach-move { inset-inline-start: calc(max(var(--sl), var(--sr), 6px) + 22px + 104px * var(--k)); bottom: calc(max(var(--sb), 6px) + 4px); }
+      body.wide #stick:not(.on) { opacity: .62; }
+      #touch.moved #teach-move { opacity: 0; }
+      @media (prefers-reduced-motion: reduce) { #btn-jump, .teach { transition: none; } }
       /* L'editor non sta mai sotto le dita di chi gioca */
-      body[data-screen="playing"] #editor-link { display: none; }
+      body[data-screen="playing"] #editor-link, body.wide:not([data-screen="titleScreen"]) #editor-link { display: none; }
       body:not([data-screen="playing"]) #pause-btn { display: none; }
-      body:not([data-screen="playing"]) .tc-play { visibility: hidden; }
-      body[data-screen="paused"] #touch, body[data-screen="gameover"] #touch, body[data-screen="win"] #touch { visibility: hidden; }
-
-      /* Orizzontale basso: gioco al centro, controlli ai lati */
-      @media (orientation: landscape) and (max-height: 560px) {
-        :root { --head: 0px; --pad: 6px; }
-        body[data-input] { --ctl: 0px; justify-content: center; }
-        body[data-input] .wrap { --free: calc(100dvh - var(--sb) - var(--pad) * 2); }
-        body { padding-top: var(--pad); }
-        .titlebar { position: fixed; z-index: 3; top: var(--pad); right: calc(var(--pad) + var(--sr)); height: auto; margin: 0; }
-        .titlebar h1, #keys { display: none; }
-        body[data-input="touch"] #touch {
-          position: fixed;
-          inset: auto calc(var(--pad) + var(--sr)) calc(var(--pad) + var(--sb)) calc(var(--pad) + var(--sl));
-          width: auto;
-          height: auto;
-          align-items: flex-end;
-          pointer-events: none;
-        }
-        #tc-move, #tc-actions { pointer-events: auto; }
-        #tc-actions { flex: none; width: 190px; }
-      }
-      @media (prefers-reduced-motion: reduce) { .tc-btn, .bar-btn { transition: none; } }
+      body[data-screen="titleScreen"] #bar h1 { visibility: hidden; }
     </style>
   </head>
   <body data-input="keys" data-screen="titleScreen">
@@ -256,34 +211,23 @@
       <button class="bar-btn" id="load-again" type="button" hidden>Riprova</button>
       <p id="load-turn">Intanto prova a girare il telefono: in orizzontale si vede di più.</p>
     </div>
-    <div class="wrap">
-      <header class="titlebar">
-        <h1>Famiglia in Avventura</h1>
-        <a class="bar-btn" id="editor-link" href="./terrain-editor.html">Editor</a>
-        <button class="bar-btn" id="pause-btn" type="button" aria-label="Pausa"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M3 2h4v12H3zM9 2h4v12H9z"/></svg></button>
-      </header>
-      <div id="frame">
-        <canvas id="game" width="1080" height="1440" aria-label="Famiglia in Avventura, gioco a piattaforme"></canvas>
-        <div id="vignette"></div>
-      </div>
+    <header id="bar">
+      <h1>Famiglia in Avventura</h1>
+      <a class="bar-btn" id="editor-link" href="./terrain-editor.html">Editor</a>
+      <button class="bar-btn" id="pause-btn" type="button" aria-label="Pausa"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M3 2h4v12H3zM9 2h4v12H9z"/></svg></button>
+    </header>
+    <div id="frame">
+      <canvas id="game" width="1080" height="1440" aria-label="Famiglia in Avventura, gioco a piattaforme"></canvas>
+      <div id="vignette"></div>
     </div>
-    <p id="keys"><b>← →</b> muovi &nbsp; <b>Spazio</b> salta &nbsp; <b>Maiusc</b> corri &nbsp; <b>F</b> abilità &nbsp; <b>Q E</b> cambia &nbsp; <b>Esc</b> pausa</p>
     <div id="touch">
-      <div id="tc-move" aria-label="Movimento">
-        <div id="tc-lr">
-          <div class="tc-arrow tc-left-arrow" aria-label="Sinistra"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M12 2v12L3 8z"/></svg></div>
-          <div class="tc-arrow tc-right-arrow" aria-label="Destra"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M4 2v12l9-6z"/></svg></div>
-        </div>
-        <button class="tc-btn tc-down tc-play" type="button" data-control="down"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M2 4h12l-6 9z"/></svg>Scendi</button>
-      </div>
-      <div id="tc-actions" aria-label="Azioni">
-        <button class="tc-btn tc-jump" type="button" data-control="jump"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 2l6 9H2z"/></svg><span id="jump-label">SALTA</span></button>
-        <div class="tc-row">
-          <button class="tc-btn tc-ability tc-play" type="button" data-control="ability"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 1l2 5h5l-4 3.4L12.500 15 8 11.600 3.500 15 5 9.400 1 6h5z"/></svg>Abilità</button>
-          <button class="tc-btn tc-run tc-play" type="button" data-control="run"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M9.500 1L3 9h4l-1 6 7-8.500H8.500z"/></svg>Corri</button>
-          <button class="tc-btn tc-switch tc-play" type="button" id="switch-btn"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M10 1l5 4-5 4V6.300H2V3.700h8zM6 7.500v2.200h8v2.600H6V15l-5-3.800z"/></svg>Cambia</button>
-        </div>
-      </div>
+      <div id="zone-move" aria-label="Movimento"></div>
+      <div id="zone-act" aria-label="Salto"></div>
+      <div id="stick"><div id="stick-knob"></div></div>
+      <span class="teach" id="teach-move">Trascina: poco cammini, tanto corri</span>
+      <button class="round" id="btn-switch" type="button" aria-label="Cambia eroe"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h14l-4-4M20 15H6l4 4"/></svg><span>Cambia</span></button>
+      <button class="round" id="btn-ability" type="button"><svg id="ability-icon" viewBox="0 0 24 24" aria-hidden="true"></svg><span id="ability-name"></span></button>
+      <button class="round" id="btn-jump" type="button" aria-label="Salta"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20V5M5 12l7-7 7 7"/></svg><span>SALTA</span></button>
     </div>
     <script type="module" src="./main.js"></script>
   </body>

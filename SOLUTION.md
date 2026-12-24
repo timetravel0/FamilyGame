@@ -24,7 +24,7 @@ Il progetto è un sito statico: nessun server è necessario. Express e SQLite re
 
 ### Caratteristiche principali
 
-- Canvas portrait **1080 × 1440 px** che si adatta a qualsiasi schermo
+- Si gioca in **verticale e in orizzontale**, a tutto schermo quando è orizzontale
 - Quattro personaggi giocabili (**Papà, Mamma, Bimbo, Teen**), ciascuno con un'abilità unica
 - **Editor del terreno** integrato con strumenti di disegno e un pannello sprite completo
 - **Override degli sprite**: sostituisci qualsiasi immagine di gioco caricando un PNG oppure disegnando pixel per pixel
@@ -42,13 +42,14 @@ FamilyGame/
 ├── wrangler.jsonc            # Worker statico "familygame"
 ├── art/                      # disegni originali, mai modificati; art/scenes/ = fondali derivati
 ├── tools/                    # build.mjs, optimize-art.mjs, serve.mjs, scenes/ (fondali)
-├── tests/                    # smoke.mjs, layout.mjs, bots.mjs, screens.mjs (foto)
+├── tests/                    # smoke, layout, touch (dita vere), bots, screens (foto)
 ├── docs/playtest/            # REPORT.md e BACKGROUNDS.md: prove e misure per versione
 └── project/
     ├── index.html            # pagina del gioco: layout, controlli touch
     ├── main.js               # logica: loop, fisica, schermate
+    ├── controls.js           # comandi touch: stick, salto, abilità, preferenze
     ├── ui.js                 # testi, icone e pulsanti sul canvas
-    ├── assets.js             # caricamento a tappe, fogli sprite, disegni personalizzati
+    ├── assets.js             # caricamento completo prima di iniziare, fogli sprite, disegni personalizzati
     ├── level-data.js         # unisce config, terreno e modifiche salvate
     ├── storage.js            # dove si salvano le modifiche (dispositivo o server)
     ├── runtime.js            # dice se un server c'è: falso nel sito statico
@@ -108,29 +109,26 @@ body::before {
 }
 ```
 
-### Cornice del Canvas (`#frame`)
-
-```css
-#frame {
-  aspect-ratio: 1080 / 1440;
-  border: 4px solid #120e26;
-  box-shadow:
-    0 0 0 4px #2c2350,           /* anello viola esterno */
-    0 18px 40px rgba(0,0,0,.55), /* ombra profonda */
-    inset 0 0 0 2px rgba(255,255,255,.04); /* lucentezza interna */
-}
-```
-
 ### Vignetta
 
 **`#vignette`**, sopra il canvas: scurisce appena i bordi. Le righe da vecchio televisore sono state tolte
 nella v1.10.0 perché rigavano i fondali dipinti.
 
-### Layout Responsivo
+### Layout: verticale e orizzontale
 
-Il canvas occupa l'altezza che resta tolti titolo (`--head`) e controlli touch (`--ctl`), quindi
-nessun pulsante può coprirlo. `body[data-input]` (`touch` o `keys`) segue l'ultimo input usato,
-`body[data-screen]` la schermata. In orizzontale su telefono i controlli stanno ai lati.
+`layout()` in `main.js` è l'unico posto che decide misure e posizioni di canvas, barra e comandi. Gira a ogni
+cambio di schermata, di input e di misura della finestra.
+
+| | Verticale | Orizzontale (telefono, tablet, computer) |
+|---|---|---|
+| Canvas | 1080 × 1222 in partita, 1080 × 1440 nei menu | 900 di altezza, larghezza secondo lo schermo (rapporto 1,3–2,4) |
+| Mondo | 40% dell'area | a tutto schermo, fino al 70% dell'area su iPhone |
+| Barra | in alto, sopra il mondo | targhette sul cielo, dentro i margini della tacca |
+| Comandi | sotto il gioco | sopra il gioco, negli angoli, appoggiati alla terra |
+
+Girare il telefono a metà partita rilascia i comandi e mette in pausa. Su Android, in orizzontale, si chiede lo
+schermo intero quando si preme GIOCA; Safari su iPhone non lo permette.
+`ui.within({x, y, s}, disegna)` sposta e scala un pannello intero: pausa, game over e vittoria sono scritti una volta sola.
 
 ### Testi sul canvas
 
@@ -260,21 +258,21 @@ ctx.fill();
 |-------|--------|
 | `E` / `Tab` | Prossimo personaggio (avanti) |
 | `Q` | Personaggio precedente (indietro) |
-| Pulsante `⇄` (touch) | Prossimo personaggio |
+| Pulsante **Cambia** (touch) | Prossimo personaggio |
 
 ---
 
 ## Abilità Uniche per Personaggio
 
-Ogni personaggio ha un'abilità distinta attivabile con il tasto `F` (tastiera) o il pulsante `★` (touch).
+Ogni personaggio ha un'abilità distinta attivabile con il tasto `F` (tastiera) o il pulsante tondo dell'eroe (touch).
 
 ### Tabella abilità
 
 | Personaggio | Abilità | Cooldown | Meccanica |
 |-------------|---------|----------|-----------|
 | **Papà** (dad) | SPINTA | 3.5 s | Onda d'urto circolare (raggio 380 px): stordisce tutti i nemici entro portata per 2.2 s con knockback |
-| **Mamma** (mom) | DOPPIO SALTO | nessuno | Secondo salto mentre si è in aria e non ancora usato; attiva anche i follower in aria |
-| **Bimbo** (kid) | PLANATA | nessuno | Tieni premuto `F`/`★` durante la caduta per limitare la velocità verticale a 360 px/s |
+| **Mamma** (mom) | DOPPIO SALTO | nessuno | Secondo salto mentre si è in aria, anche col pulsante del salto; attiva anche i follower in aria |
+| **Bimbo** (kid) | PLANATA | nessuno | Tieni premuto `F`, l'abilità o il salto durante la caduta per limitare la velocità verticale a 360 px/s |
 | **Teen** (teen) | SCATTO | 1.6 s | Impulso orizzontale istantaneo a 1.7× la velocità massima di corsa, dura 0.18 s |
 
 ### Shockwave (Papà)
@@ -310,9 +308,9 @@ function drawShockwave(cameraX) {
 
 I nemici storditi mostrano stelle ✦ rotanti sopra la testa.
 
-### HUD Abilità
+### Stato dell'abilità
 
-Nella barra bassa: nome dell'abilità nel colore dell'eroe, `PRONTA` oppure la barra di ricarica.
+Col tocco: l'anello attorno al pulsante. Con la tastiera: in basso a destra, col nome nel colore dell'eroe.
 
 ---
 
@@ -336,9 +334,21 @@ Nella barra bassa: nome dell'abilità nel colore dell'eroe, `PRONTA` oppure la b
 
 ### Touch (dispositivi mobili)
 
-◀ ▶ muovono (e nella selezione cambiano eroe), **SALTA** salta (e nella selezione conferma),
-**Scendi**, **Abilità**, **Corri**, **Cambia** (solo con Famiglia). Pausa in alto a destra.
-Pausa, game over e vittoria hanno i loro pulsanti sullo schermo.
+Tutto in `controls.js`, che traduce le dita negli stessi comandi della tastiera.
+
+| Gesto | Azione |
+|---|---|
+| Pollice sulla metà dello stick, trascinato di poco | Cammina; lo stick nasce sotto il dito |
+| Trascinato fino all'anello | Corre |
+| Trascinato in basso | Scende più in fretta |
+| Tocco ovunque sull'altra metà | Salta; più si tiene, più si sale |
+| Mamma: tocco in aria | Doppio salto |
+| Lollo: salto tenuto in caduta | Planata |
+| Pulsante tondo colorato | Abilità dell'eroe; l'anello mostra la ricarica |
+| **Cambia** (solo Famiglia) | Prossimo eroe |
+
+In pausa si sceglie da che parte sta il salto e se i comandi sono grandi; la scelta resta sul dispositivo
+(`familygame-comandi`). Nei menu si tocca direttamente la carta o il pulsante.
 
 ---
 
@@ -412,7 +422,7 @@ requestAnimationFrame
         └── draw()
               ├── drawBackground()
               ├── drawWorld()   → terrain + collectibles + enemies + shockwave + party
-              └── drawHUD()     → vite, energia, timer, score, abilità
+              └── drawHUD()     → vite, stelle, tempo, avanzamento
 ```
 
 ### Fisica del personaggio
@@ -439,7 +449,7 @@ Tre unità, uguali in tutte le aree (`level-data.js`):
 | schermo | disegno × 1,75 (`VIEW_SCALE`) | canvas; i fondali hanno un pixel per pixel |
 
 `toScreenX/Y` in `main.js` passano dal mondo allo schermo: per cambiare zoom non serve toccare la fisica,
-ma le scene vanno rigenerate alla nuova misura. Si vede il 40% di ogni area.
+ma le scene vanno rigenerate alla nuova misura.
 `ground` in `config.json` è la y del suolo all'ingresso: allinea tutte le aree alla stessa altezza.
 
 ### Fondali
@@ -458,5 +468,10 @@ Segue ciò che è dipinto: ponte, muretti, gradini. Se si sposta un gradino in `
 ### Sprite e animazioni
 
 I fotogrammi sono ritagli di due fogli WebP descritti da `assets/sprites/atlas.json`:
-`"nome/stato": [x, y, larghezza, altezza, speculare]`. Caricamento a tappe: titolo (famiglia e prima
-area), poi nemici e resto del livello 1, poi il livello 2 quando si entra nell'area 2.
+`"nome/stato": [x, y, larghezza, altezza, speculare]`.
+
+### Caricamento
+
+Tutte le immagini arrivano prima del titolo (`preload` in `assets.js`): in partita la rete non serve più.
+La barra conta i byte veri, con i pesi che la build scrive in `version.js`. Ogni file ha tre tentativi; dopo 15 s di
+silenzio si considera perso. Se non basta compare **Riprova**, che scarica solo ciò che manca.

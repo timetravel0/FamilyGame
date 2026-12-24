@@ -21,12 +21,22 @@ const ICONS = {
 
 export function createUi(ctx) {
   const ui = { audit: null, buttons: [] };
+  // `ui.within` sposta e scala un intero pannello: le stesse coordinate valgono in verticale e in orizzontale
+  let at = { x: 0, y: 0, s: 1 };
+  const move = (box) => ({ ...box, x: at.x + box.x * at.s, y: at.y + box.y * at.s, w: box.w * at.s, h: box.h * at.s });
+  ui.within = (place, draw) => {
+    const before = at;
+    at = place;
+    try { draw(); } finally { at = before; }
+  };
 
   ui.beginFrame = () => { ui.buttons = []; if (ui.audit) ui.audit.length = 0; };
 
   // Disegna `text` dentro il riquadro {x, y, w, h}, centrato in verticale.
-  ui.text = (text, box, { size = 44, color = '#f4f6ff', align = 'left', font = 'ui', stroke = '#020816', lines = 1, log = true } = {}) => {
-    const min = MIN_SIZE[font];
+  ui.text = (text, area, { size = 44, color = '#f4f6ff', align = 'left', font = 'ui', stroke = '#020816', lines = 1, log = true } = {}) => {
+    const box = move(area);
+    size *= at.s;
+    const min = Math.min(size, MIN_SIZE[font]);
     const value = String(text);
     let rows = [value];
     let px = size;
@@ -73,16 +83,20 @@ export function createUi(ctx) {
     return rows;
   }
 
-  ui.rect = (x, y, w, h, color) => { ctx.fillStyle = color; ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); };
+  const fill = (x, y, w, h, color) => { ctx.fillStyle = color; ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); };
+  ui.rect = (x, y, w, h, color) => { const b = move({ x, y, w, h }); fill(b.x, b.y, b.w, b.h, color); };
+  // Zona che risponde al tocco
+  ui.zone = (box, action) => ui.buttons.push({ ...move(box), action });
 
   // Icona a pixel alta circa `h`, con bordo scuro. Niente glifi: su iPhone diventerebbero emoji.
-  ui.icon = (name, x, y, h, color) => {
+  ui.icon = (name, left, up, h, color) => {
     const icon = ICONS[name];
-    const u = Math.max(1, Math.round(h / icon.rows.length));
+    const { x, y } = move({ x: left, y: up, w: 0, h: 0 });
+    const u = Math.max(1, Math.round(h * at.s / icon.rows.length));
     const each = (fn) => icon.rows.forEach((row, r) => [...row].forEach((c, k) => { if (c === '#') fn(x + k * u, y + r * u); }));
     const b = Math.max(2, Math.round(u * 0.6));
-    each((px, py) => ui.rect(px - b, py - b, u + b * 2, u + b * 2, '#020816'));
-    each((px, py) => ui.rect(px, py, u, u, color || icon.color));
+    each((px, py) => fill(px - b, py - b, u + b * 2, u + b * 2, '#020816'));
+    each((px, py) => fill(px, py, u, u, color || icon.color));
     return icon.rows[0].length * u;
   };
 
@@ -93,11 +107,11 @@ export function createUi(ctx) {
     ui.rect(x, y + h - 8, w, 8, accent);
   };
 
-  ui.button = (label, box, action, { fill = '#168f35', edge = '#0b531f', size = 46, color = '#ffffff' } = {}) => {
+  ui.button = (label, box, action, { fill: face = '#168f35', edge = '#0b531f', size = 46, color = '#ffffff' } = {}) => {
     ui.rect(box.x, box.y, box.w, box.h, edge);
-    ui.rect(box.x + 8, box.y + 8, box.w - 16, box.h - 22, fill);
+    ui.rect(box.x + 8, box.y + 8, box.w - 16, box.h - 22, face);
     ui.text(label, { x: box.x + 20, y: box.y + 6, w: box.w - 40, h: box.h - 18 }, { size, color, align: 'center' });
-    ui.buttons.push({ ...box, action });
+    ui.zone(box, action);
   };
 
   // Tolleranza generosa: le dita dei bambini non sono un mouse.
