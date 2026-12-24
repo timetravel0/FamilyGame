@@ -1,0 +1,8 @@
+# Cloudflare Workers, asset statici. HTML e JS usano il default (sempre rivalidati con ETag).
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+/fonts/*.woff2
+  Cache-Control: public, max-age=31536000, immutable
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: same-origin

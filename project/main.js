@@ -1,4 +1,5 @@
 import { audio } from './audio.js';
+import { assetUrl, drawFrame, loadFrames, loadImage, loadStrip } from './assets.js';
 import { createUi } from './ui.js';
 import { VERSION } from './version.js';
 import { SOURCE_WIDTH, buildLevels, sectionScale, sectionWidth } from './level-data.js';
@@ -109,72 +110,10 @@ const DEFAULT_CONFIG = {
 
 let config = structuredClone(DEFAULT_CONFIG);
 let levelDefinitions = [];
-function spritePaths(name) {
-  return {
-    right: {
-      idle: `./assets/character-sprites/${name}/idle_right.png`,
-      // Walk animation: 5 frames for smooth movement
-      walk: Array.from({ length: 5 }, (_, index) => `./assets/character-sprites/${name}/walk_right_${index + 1}.png`),
-      jump: Array.from({ length: 3 }, (_, index) => `./assets/character-sprites/${name}/jump_right_${index + 1}.png`)
-    },
-    left: {
-      idle: `./assets/character-sprites/${name}/idle_left.png`,
-      // Walk animation: 5 frames (same as right for consistency)
-      walk: Array.from({ length: 5 }, (_, index) => `./assets/character-sprites/${name}/walk_left_${index + 1}.png`),
-      jump: Array.from({ length: 3 }, (_, index) => `./assets/character-sprites/${name}/jump_left_${index + 1}.png`)
-    }
-  };
-}
-
-function enemySpritePaths(name) {
-  return {
-    right: {
-      idle: `./assets/character-sprites/${name}/idle_right.png`,
-      walk: Array.from({ length: 3 }, (_, index) => `./assets/character-sprites/${name}/walk_right_${index + 1}.png`),
-      jump: Array.from({ length: 3 }, (_, index) => `./assets/character-sprites/${name}/jump_right_${index + 1}.png`)
-    },
-    left: {
-      idle: `./assets/character-sprites/${name}/idle_left.png`,
-      walk: Array.from({ length: 3 }, (_, index) => `./assets/character-sprites/${name}/walk_left_${index + 1}.png`),
-      jump: Array.from({ length: 3 }, (_, index) => `./assets/character-sprites/${name}/jump_left_${index + 1}.png`)
-    }
-  };
-}
-
-const SPRITE_PATHS = {
-  dad: spritePaths('dad'),
-  mom: spritePaths('mom'),
-  kid: spritePaths('kid'),
-  teen: spritePaths('teen')
-};
-
-const ENEMY_SPRITE_PATHS = {
-  banditi: enemySpritePaths('banditi'),
-  uomini_in_giacca: enemySpritePaths('uomini_in_giacca'),
-  ragazzini_bulli: enemySpritePaths('ragazzini_bulli')
-};
-
-const sprites = Object.fromEntries(
-  Object.keys(SPRITE_PATHS).map((name) => [
-    name,
-    {
-      right: { idle: null, walk: [], jump: [] },
-      left: { idle: null, walk: [], jump: [] },
-      ready: false
-    }
-  ])
-);
-
-const enemySprites = Object.fromEntries(
-  Object.keys(ENEMY_SPRITE_PATHS).map((name) => [
-    name,
-    {
-      right: { idle: null, walk: [], jump: [] },
-      left: { idle: null, walk: [], jump: [] },
-      ready: false
-    }
-  ])
-);
+const FAMILY = ['dad', 'mom', 'kid', 'teen'];
+const ENEMIES = ['banditi', 'uomini_in_giacca', 'ragazzini_bulli'];
+const sprites = {};
+const enemySprites = {};
 
 const ENEMY_TYPES = [
   {
@@ -590,79 +529,49 @@ function getLevelStars() {
   return { taken: game.collectibles.filter((item) => item.taken).length, total: game.collectibles.length };
 }
 
-const SPRITE_OVERRIDES_KEY = 'familygame-sprites';
-
-function getSpriteOverride(path) {
-  try {
-    const raw = window.localStorage.getItem(SPRITE_OVERRIDES_KEY);
-    if (!raw) return null;
-    return JSON.parse(raw)[path] ?? null;
-  } catch { return null; }
+// Raccoglie i fotogrammi di un personaggio per direzione e stato
+async function loadCast(names, target) {
+  const frames = await loadFrames(names);
+  for (const name of names) {
+    const direction = (dir) => {
+      const list = (state) => [1, 2, 3, 4, 5].map((i) => frames[`${name}/${state}_${dir}_${i}`]).filter(Boolean);
+      return { idle: frames[`${name}/idle_${dir}`], walk: list('walk'), jump: list('jump') };
+    };
+    target[name] = { right: direction('right'), left: direction('left'), ready: true };
+  }
 }
 
-function loadImage(path) {
-  return new Promise((resolve) => {
-    const image = new Image();
-    image.onload = () => resolve(image);
-    image.onerror = () => resolve(null);
-    image.src = getSpriteOverride(path) || path;
-  });
+async function loadLevelStrip(levelIndex, section) {
+  const level = levelDefinitions[levelIndex];
+  if (!level?.stripPaths[section]) return;
+  const strips = levelBackgrounds.get(level.id) || [];
+  levelBackgrounds.set(level.id, strips);
+  strips[section] ||= await loadStrip(level.id, section, level.stripPaths[section]);
 }
 
-async function loadSpriteState(config) {
-  const [idle, walk, jump] = await Promise.all([
-    loadImage(config.idle),
-    Promise.all(config.walk.map((path) => loadImage(path))),
-    Promise.all(config.jump.map((path) => loadImage(path)))
-  ]);
+const loadLevelArt = (index) => Promise.all((levelDefinitions[index]?.stripPaths || []).map((_, section) => loadLevelStrip(index, section)));
 
-  return {
-    idle,
-    walk: walk.filter(Boolean),
-    jump: jump.filter(Boolean)
-  };
+// Tappe: titolo -> resto del livello 1 e nemici -> livello 2 quando ci si avvicina.
+// Se una tappa fallisce non è grave: chi ne ha bisogno la richiede di nuovo (waitForAssets).
+function inBackground(promise) {
+  promise.catch(() => {});
 }
 
-async function loadSprites() {
-  const entries = Object.entries(SPRITE_PATHS);
-  await Promise.all(entries.map(async ([name, config]) => {
-    const [right, left] = await Promise.all([
-      loadSpriteState(config.right),
-      loadSpriteState(config.left)
-    ]);
-    sprites[name].right = right;
-    sprites[name].left = left;
-    sprites[name].ready = Boolean(right.idle || left.idle);
-  }));
+function assetsReady() {
+  const level = getCurrentLevelDefinition();
+  return Boolean(levelBackgrounds.get(level.id)?.[game.currentSection] && ENEMIES.every((name) => enemySprites[name]?.ready));
 }
 
-async function loadEnemySprites() {
-  const entries = Object.entries(ENEMY_SPRITE_PATHS);
-  await Promise.all(entries.map(async ([name, config]) => {
-    const [right, left] = await Promise.all([
-      loadSpriteState(config.right),
-      loadSpriteState(config.left)
-    ]);
-    enemySprites[name].right = right;
-    enemySprites[name].left = left;
-    enemySprites[name].ready = Boolean(right.idle || left.idle);
-  }));
-}
-
-async function loadLevelBackgrounds() {
-  levelBackgrounds.clear();
-  await Promise.all(levelDefinitions.map(async (level) => {
-    const stripImages = await Promise.all((level.stripPaths || []).map((path) => loadImage(path)));
-    const ready = stripImages.some((image) => Boolean(image?.naturalWidth));
-    levelBackgrounds.set(level.id, {
-      stripImages,
-      ready
-    });
-  }));
+let retryAt = 0;
+// Manca ancora qualcosa: lo si richiede, e di nuovo ogni 3 secondi se la rete non c'è
+function waitForAssets(t) {
+  if (t < retryAt) return;
+  retryAt = t + 3000;
+  inBackground(Promise.all([loadCast(ENEMIES, enemySprites), loadLevelArt(game.currentLevelIndex)]));
 }
 
 async function loadJson(path) {
-  const response = await fetch(path);
+  const response = await fetch(assetUrl(path));
   if (!response.ok) throw new Error(`${path}: ${response.status}`);
   return response.json();
 }
@@ -1060,7 +969,7 @@ function moveCharacterSelection(direction) {
 
 // Fondale dipinto del livello 1, usato anche da titolo e selezione: un solo linguaggio visivo.
 function drawPaintedBackdrop(sourceX, scale, y = 0) {
-  const image = levelBackgrounds.get(levelDefinitions[0]?.id)?.stripImages?.[0];
+  const image = levelBackgrounds.get(levelDefinitions[0]?.id)?.[0];
   ctx.fillStyle = '#5a2d58';
   ctx.fillRect(0, 0, WIDTH, HEIGHT);
   if (!image?.naturalWidth) {
@@ -1078,14 +987,12 @@ function drawSpriteMember(member, t, cameraX = 0, spriteAtlas = sprites) {
   if (!frameImage) {
     return;
   }
-  const sourceWidth = frameImage.width || frameImage.naturalWidth || 1;
-  const sourceHeight = frameImage.height || frameImage.naturalHeight || 1;
+  const sourceWidth = frameImage.width;
+  const sourceHeight = frameImage.height;
   const drawX = Math.round(member.x - cameraX - sourceWidth * scale * 0.5);
   const drawY = Math.round(member.y - sourceHeight * scale);
 
-  ctx.save();
-  ctx.drawImage(frameImage, drawX, drawY, sourceWidth * scale, sourceHeight * scale);
-  ctx.restore();
+  drawFrame(ctx, frameImage, drawX, drawY, sourceWidth * scale, sourceHeight * scale);
 }
 
 function drawParty(t, cameraX = 0) {
@@ -1239,7 +1146,7 @@ function drawSelectionSprite(spriteKey, box, maxScale = 2.4) {
   const w = frame.width || 1;
   const h = frame.height || 1;
   const scale = Math.min(maxScale, box.w / w, box.h / h);
-  ctx.drawImage(frame, box.x + (box.w - w * scale) / 2, box.y + box.h - h * scale, w * scale, h * scale);
+  drawFrame(ctx, frame, box.x + (box.w - w * scale) / 2, box.y + box.h - h * scale, w * scale, h * scale);
 }
 
 function drawStatRows(option, x, y) {
@@ -1299,7 +1206,7 @@ function drawTitleScreen(t) {
     const h = frame.height * 2.5;
     ctx.fillStyle = 'rgba(8, 4, 20, 0.35)';
     ctx.fillRect(member.x - 80 + lift * 0.2, ground - 8, 160 - lift * 0.4, 14);
-    ctx.drawImage(frame, Math.round(member.x - w / 2), Math.round(ground - h - lift), w, h);
+    drawFrame(ctx, frame, Math.round(member.x - w / 2), Math.round(ground - h - lift), w, h);
   });
 
   // Logo originale, sul suo cartello, prolungato fino ai bordi
@@ -1616,18 +1523,15 @@ function updateEnemies(dt, player) {
 
 function drawWorld(cameraX, t) {
   const level = getCurrentLevelDefinition();
-  const levelAsset = level ? levelBackgrounds.get(level.id) : null;
-  if (levelAsset?.ready) {
-    const stripImage = levelAsset.stripImages?.[game.currentSection];
-    if (stripImage?.naturalWidth) {
-      ctx.drawImage(
-        stripImage,
-        -cameraX,
-        LEVEL_BAND_Y,
-        LEVEL_SECTION_WIDTH,
-        getCurrentLevelDefinition().bandHeight
-      );
-    }
+  const stripImage = levelBackgrounds.get(level.id)?.[game.currentSection];
+  if (stripImage) {
+    ctx.drawImage(
+      stripImage,
+      -cameraX,
+      LEVEL_BAND_Y,
+      LEVEL_SECTION_WIDTH,
+      getCurrentLevelDefinition().bandHeight
+    );
   } else {
     drawPaintedBackdrop(0, 3.08, LEVEL_BAND_Y);
   }
@@ -1640,6 +1544,11 @@ function drawWorld(cameraX, t) {
 }
 
 function updateGame(dt) {
+  if (game.screen === GAME_SCREENS.PLAYING && !assetsReady()) {
+    waitForAssets(performance.now());
+    return;
+  }
+
   if (game.transition) {
     game.transition.progress += dt / game.transition.duration;
     if (game.transition.progress >= 1) game.transition = null;
@@ -1765,6 +1674,7 @@ function updateGame(dt) {
       offscreen.height = HEIGHT;
       offscreen.getContext('2d').drawImage(canvas, 0, 0);
       placeFamilyAtSectionStart(game.currentSection + 1);
+      inBackground(loadLevelArt(game.currentLevelIndex + 1));
       showMessage(`Area ${game.currentSection + 1} di ${LEVEL_SEGMENTS.length}`);
       game.transition = { progress: 0, duration: 0.55, offscreen };
       spawnText(game.cameraX + WIDTH / 2, HEIGHT / 2, 'AVANTI!', palette.energy, 1.2);
@@ -1978,14 +1888,18 @@ function renderScene(t) {
 
     case GAME_SCREENS.PLAYING:
       drawWorld(game.cameraX, t);
-        drawSparkles(t);
+      drawSparkles(t);
       drawBottomPanels();
       drawHUD();
+      if (!assetsReady()) {
+        ui.panel(190, 600, 700, 160, palette.hudLine);
+        ui.text('Un attimo, arrivo...', { x: 210, y: 620, w: 660, h: 120 }, { size: 60, align: 'center' });
+      }
       break;
 
     case GAME_SCREENS.PAUSED:
       drawWorld(game.cameraX, t);
-        drawSparkles(t);
+      drawSparkles(t);
       drawBottomPanels();
       drawHUD();
       drawPauseOverlay();
@@ -2124,15 +2038,32 @@ function loadFonts() {
   return Promise.race([Promise.all(wanted), new Promise((resolve) => setTimeout(resolve, 3000))]).catch(() => null);
 }
 
-Promise.all([loadJson('./assets/config.json'), loadSprites(), loadEnemySprites(), loadTerrainData(), loadFonts()]).then(async ([loadedConfig]) => {
+async function start() {
+  const [loadedConfig, logo] = await Promise.all([
+    loadJson('./assets/config.json'),
+    loadImage('./assets/ui/logo.webp'),
+    loadCast(FAMILY, sprites),
+    loadTerrainData(),
+    loadFonts()
+  ]);
+  logoImage = logo;
   applyConfig(loadedConfig);
-  logoImage = await loadImage('./assets/ui/logo.webp');
-  await loadLevelBackgrounds();
+  await loadLevelStrip(0, 0);
   bindTouchControls();
   bindDpad();
   bindPauseButton();
   bindSwitchButton();
   resetGame();
   syncShell();
+  document.getElementById('loading')?.remove();
   requestAnimationFrame(render);
+  // Il titolo è già giocabile: il resto arriva mentre si sceglie l'eroe
+  requestAnimationFrame(() => inBackground(Promise.all([loadCast(ENEMIES, enemySprites), loadLevelArt(0)])));
+}
+
+start().catch((error) => {
+  console.error(error);
+  const box = document.getElementById('loading');
+  if (box) box.innerHTML = '<p>Non riesco a caricare il gioco.<br>Controlla la connessione.</p><button class="bar-btn" type="button">Riprova</button>';
+  box?.querySelector('button').addEventListener('click', () => window.location.reload());
 });

@@ -137,3 +137,29 @@ Partite vere col multitouch: i cinque eroi finiscono il livello 1; Famiglia arri
 - Il livello 2 non ha buche e ha un nemico per area: tutti i bot lo finiscono, anche chi non
   salta (4 vite su 5). Prima l'area 4 non ne aveva nessuno: ne ho aggiunto uno di tipo esistente.
   Renderlo più duro è una scelta di design, fattibile dall'editor.
+
+## M4 — Peso e caricamento (v1.4.0)
+
+| Misura (390×844, cache vuota) | M0 | Ora | Obiettivo |
+|---|---|---|---|
+| Primo fotogramma, 10 Mbit/s 60 ms | 8,06 s | **1,01 s** | — |
+| Trasferiti al primo fotogramma | 9,16 MB | **0,82 MB** | < 2 MB |
+| Titolo + livello 1 | 9,17 MB, 130 richieste | **1,49 MB, 21** | — |
+| Gioco intero, livello 2 compreso | 9,17 MB | **1,99 MB, 25** | < 5 MB |
+| File più pesante | 0,88 MB | **0,39 MB** | < 500 KB |
+
+- Sfondi in WebP qualità 92 alla risoluzione originale; 114 sprite in due fogli WebP quasi
+  senza perdita (46,5 dB, trasparenza esatta). I fotogrammi specchiati identici si salvano una volta.
+- Nessun ridimensionamento: gli originali sono già più piccoli di come appaiono.
+- Differenza sul canvas rispetto ai PNG: 38,4 dB (livello 1), 41,6 dB (livello 2), invisibile a occhio.
+- A tappe: titolo, poi resto del livello 1 mentre si sceglie l'eroe, poi livello 2 dall'area 2.
+- Rete assente: il tempo di gioco si ferma, si riprova da soli, si riprende.
+- Tutti gli originali sono in `art/`, intatti e non pubblicati. `npm run art` rigenera gli asset.
+- L'editor usa gli stessi file del gioco; i salvataggi precedenti vengono convertiti.
+
+Sinistra PNG, destra WebP:
+
+![Qualità](m4-qualita.webp)
+
+**Residui:** WebP richiede iOS 14 o successivo. I tempi su rete cellulare vera vanno provati su iPhone.
+I disegni personalizzati sulle vecchie strisce del livello 2 non sono recuperabili: il ritaglio è cambiato.

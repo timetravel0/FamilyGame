@@ -1,0 +1,87 @@
+// Genera da art/ (originali, mai modificati) gli asset leggeri in project/assets/.
+//   npm run art
+// Sfondi: WebP qualità 92 alla risoluzione originale. Sprite: quasi senza perdita. Logo: senza perdita.
+import fs from 'node:fs';
+import path from 'node:path';
+import sharp from 'sharp';
+
+const root = path.resolve(import.meta.dirname, '..');
+const art = (p) => path.join(root, 'art', p);
+const out = (p) => path.join(root, 'project/assets', p);
+for (const dir of ['levels', 'sprites', 'ui']) fs.mkdirSync(out(dir), { recursive: true });
+
+// Le righe dipinte hanno altezze diverse: i confini sono quelli del disegno.
+const LEVELS = {
+  'level-1': { file: 'level.png', rows: [[0, 341], [341, 341], [682, 342]] },
+  'level-2': { file: 'level2.png', rows: [[0, 288], [291, 236], [531, 234], [769, 255]] }
+};
+for (const [id, { file, rows }] of Object.entries(LEVELS)) {
+  for (const [i, [top, height]] of rows.entries()) {
+    await sharp(art(file)).extract({ left: 0, top, width: 1536, height }).removeAlpha()
+      .webp({ quality: 92, smartSubsample: true, effort: 6 }).toFile(out(`levels/${id}-${i + 1}.webp`));
+  }
+}
+
+await sharp(art('screen.png')).extract({ left: 264, top: 14, width: 428, height: 178 })
+  .webp({ lossless: true, effort: 6 }).toFile(out('ui/logo.webp'));
+
+function mirror(data, w, h) {
+  const flipped = Buffer.alloc(data.length);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) data.copy(flipped, (y * w + x) * 4, (y * w + w - 1 - x) * 4, (y * w + w - x) * 4);
+  return flipped;
+}
+
+// Un foglio per la famiglia (serve al titolo) e uno per i nemici (serve in partita)
+const SHEETS = {
+  family: { names: ['dad', 'mom', 'kid', 'teen'], walk: 5 },
+  enemies: { names: ['banditi', 'uomini_in_giacca', 'ragazzini_bulli'], walk: 3 }
+};
+const SPRITE_WEBP = { nearLossless: true, quality: 60, effort: 6 }; // 46,5 dB, trasparenza esatta
+const atlas = {};
+for (const [sheet, { names, walk }] of Object.entries(SHEETS)) {
+  const frames = {};
+  const unique = new Map();
+  for (const name of names) {
+    for (const dir of ['right', 'left']) {
+      const states = [`idle_${dir}`, ...Array.from({ length: walk }, (_, i) => `walk_${dir}_${i + 1}`), ...[1, 2, 3].map((i) => `jump_${dir}_${i}`)];
+      for (const state of states) {
+        const { data, info } = await sharp(art(`character-sprites/${name}/${state}.png`)).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+        const id = (buffer) => `${info.width}x${info.height}:${buffer.toString('base64')}`;
+        // Se esiste già l'immagine speculare identica, si salva una volta sola e si riflette
+        const mirrored = id(mirror(data, info.width, info.height));
+        const flip = !unique.has(id(data)) && unique.has(mirrored) ? 1 : 0;
+        const key = flip ? mirrored : id(data);
+        if (!unique.has(key)) unique.set(key, { data, w: info.width, h: info.height, keys: [] });
+        unique.get(key).keys.push([`${name}/${state}`, flip]);
+      }
+    }
+  }
+  const items = [...unique.values()].sort((a, b) => b.h - a.h);
+  const width = 1024;
+  let x = 0, y = 0, rowH = 0;
+  for (const item of items) {
+    if (x + item.w > width) { x = 0; y += rowH + 2; rowH = 0; }
+    Object.assign(item, { x, y });
+    x += item.w + 2;
+    rowH = Math.max(rowH, item.h);
+    for (const [key, flip] of item.keys) frames[key] = [item.x, item.y, item.w, item.h, flip];
+  }
+  await sharp({ create: { width, height: y + rowH, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } })
+    .composite(items.map((i) => ({ input: i.data, raw: { width: i.w, height: i.h, channels: 4 }, left: i.x, top: i.y })))
+    .webp(SPRITE_WEBP).toFile(out(`sprites/${sheet}.webp`));
+  atlas[sheet] = frames;
+}
+fs.writeFileSync(out('sprites/atlas.json'), JSON.stringify(atlas));
+
+// Icona del sito: Lollo davanti al paese, solo pixel già dipinti
+const sky = await sharp(art('level.png')).extract({ left: 480, top: 90, width: 150, height: 150 }).resize(180, 180, { kernel: 'nearest' }).toBuffer();
+const kid = await sharp(art('character-sprites/kid/idle_right.png')).extract({ left: 0, top: 0, width: 64, height: 72 }).resize(160, 180, { kernel: 'nearest' }).toBuffer();
+await sharp(sky).composite([{ input: kid, left: 10, top: 0 }]).png({ palette: true }).toFile(out('ui/icon-180.png'));
+
+let total = 0;
+for (const dir of ['levels', 'sprites', 'ui']) for (const f of fs.readdirSync(out(dir))) {
+  const { size } = fs.statSync(out(`${dir}/${f}`));
+  total += size;
+  console.log(`${(size / 1024).toFixed(0).padStart(5)} KB  ${dir}/${f}`);
+}
+console.log(`${(total / 1024).toFixed(0).padStart(5)} KB  totale`);

@@ -1,0 +1,13 @@
+{
+  "name": "familygame",
+  "version": "1.4.0",
+  "private": true,
+  "type": "module",
+  "description": "Famiglia in Avventura: platform a pixel per bambini, sito statico",
+  "scripts": {
+    "art": "node tools/optimize-art.mjs"
+  },
+  "devDependencies": {
+    "sharp": "^0.34.0"
+  }
+}
