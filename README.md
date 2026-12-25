@@ -22,6 +22,28 @@ In pausa si scelgono comandi per mancini e comandi grandi.
 Arriva in fondo a ogni area, salta la buca e salta in testa ai nemici. Se finisci le vite
 riparti dall'area dove eri arrivato, con le stelle già prese.
 
+## Sulla schermata Home, anche senza rete
+
+**Metterlo sull'iPhone** (una volta sola, con la rete):
+
+1. Apri il gioco in Safari.
+2. Tocca *Condividi*, poi *Aggiungi alla schermata Home*. Se non si vede subito, scorri l'elenco.
+3. **Apri il gioco dalla nuova icona, ancora con la rete**, e aspetta una decina di secondi nel titolo: l'icona ha una
+   memoria sua, diversa da quella di Safari, e la copia per giocare senza rete arriva lì. Sono circa 3 MB.
+
+Su Android il gioco lo propone da solo nel titolo, oppure dal menu del browser: *Installa app*.
+
+**Senza rete** si gioca tutto, dall'inizio alla fine: aereo, macchina, montagna. Con una rete lentissima il gioco aspetta
+quattro secondi e poi parte con la copia.
+
+**Gli aggiornamenti** arrivano da soli. Una partita non viene mai interrotta: se esce una versione nuova mentre il gioco
+è aperto, nel menu compare *Nuova versione pronta*. Si può toccare **Aggiorna** o ignorarlo: alla prossima
+apertura sarà già quella nuova.
+
+**Ciò che è salvato resta**: comandi per mancini, comandi grandi e disegni dell'editor sopravvivono agli aggiornamenti.
+Togliendo l'icona, il telefono cancella anche loro. I disegni fatti in Safari non passano all'icona: dall'editor si usano
+*Esporta file* e *Importa file*.
+
 ## Provarlo sul proprio computer
 
 Serve [Node.js](https://nodejs.org) 22 o successivo.
@@ -39,7 +61,8 @@ dell'editor in SQLite c'è il server facoltativo: vedi `project/SERVER-README.md
 | Comando | Cosa fa |
 |---|---|
 | `npm test` | costruisce `dist/`, la apre in Chrome, arriva a giocare, fallisce a ogni errore in console |
-| `npm run test:all` | in più: 13 formati nei due versi, comandi con più dita, difficoltà misurata con 500 partite |
+| `npm run test:all` | in più: 13 formati nei due versi, comandi con più dita, difficoltà misurata con 500 partite, partita intera a server spento, aggiornamenti |
+| `node tests/load.mjs dist` | quanto si aspetta alla prima visita e al ritorno |
 | `npm run build` | prepara `dist/`, esattamente ciò che va online |
 | `npm run preview` | prova `dist/` nel runtime di Cloudflare, sul proprio computer |
 | `npm run art` | rigenera gli asset leggeri da `art/` (fondali: vedi `tools/scenes/README.md`) |
@@ -62,6 +85,17 @@ da Cloudflare: comando di build `npm run build`, comando di deploy `npx wrangler
 
 Il numero sta in tre punti: `project/version.js` (il badge nel gioco), `package.json` e
 `project/package.json`. Se non coincidono la build si ferma.
+
+## Se l'app installata si comporta male
+
+La copia sui telefoni si può spegnere da qui, senza toccarli:
+
+1. In `project/version.js` metti `OFFLINE = false`, alza la versione, pubblica.
+2. Ogni telefono, alla prima apertura con la rete, butta la copia e torna a un sito normale. I salvataggi restano.
+3. Risolto il problema: `OFFLINE = true`, versione nuova, pubblica.
+
+La build scrive `COPIA SENZA RETE SPENTA` finché è spenta. Non cancellare `sw.js` dal sito al posto di questo: i telefoni
+che hanno già la copia la terrebbero.
 
 ## Dove sono le cose
 

@@ -3,6 +3,11 @@
   Cache-Control: public, max-age=31536000, immutable
 /fonts/*.woff2
   Cache-Control: public, max-age=31536000, immutable
+# Il service worker e il manifest si chiedono sempre al sito: un aggiornamento, o uno spegnimento, deve arrivare subito.
+/sw.js
+  Cache-Control: no-cache, must-revalidate
+/manifest.webmanifest
+  Cache-Control: no-cache, must-revalidate
 /*
   X-Content-Type-Options: nosniff
   Referrer-Policy: same-origin

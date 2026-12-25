@@ -47,3 +47,12 @@ Prove: `tests/app.mjs`, 15 controlli; due schermate in più in `tests/layout.mjs
   aggiornamento di solo codice passano poche centinaia di KB.
 - **Editor fuori:** né copiato né tenuto. Dall'icona, senza rete, il pulsante Editor riporta al gioco.
 - Se il codice non arriva alla prima visita ora compare **Riprova**: prima la barra restava ferma a zero.
+
+## M3 — Aggiornare senza disturbare
+
+- La versione nuova si scarica in disparte e **aspetta**. L'avviso «Nuova versione pronta» con **AGGIORNA** c'è solo
+  nel titolo e nella scelta dell'eroe: mai in partita, mai in pausa.
+- Si controlla quando l'app torna davanti e quando si torna al menu, perché su iPhone un'app può restare aperta per giorni.
+- Se un bambino tocca AGGIORNA e un attimo dopo sta già giocando, la partita resta e l'avviso torna al menu dopo.
+- **Spegnimento:** `OFFLINE = false` in `project/version.js`, spiegato nel README e provato: la copia sparisce, i salvataggi no.
+- `_headers`: `sw.js` e manifest mai tenuti; immagini e font per un anno come prima.

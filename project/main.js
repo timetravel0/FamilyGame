@@ -3,7 +3,7 @@ import { SHEETS, assetUrl, drawFrame, loadFrames, loadImage, loadStrip, migrateO
 import { createControls } from './controls.js';
 import { createUi } from './ui.js';
 import { load } from './storage.js';
-import { install, inviteSeen, offerInstall, pwa, startOffline } from './pwa.js';
+import { checkUpdate, install, inviteSeen, offerInstall, pwa, startOffline, updateNow } from './pwa.js';
 import { VERSION } from './version.js';
 import { BAND_Y, GROUND_MARGIN, SCENE_HEIGHT, SOURCE_WIDTH, VIEW_SCALE, WORLD_SCALE, buildLevels, isScene, sceneBottom, sceneTop, sectionScale, sectionWidth } from './level-data.js';
 
@@ -954,6 +954,7 @@ function setGameScreen(newScreen) {
       game.lives = START_LIVES;
       game.completed = false;
       game.overlayAlpha = 0;
+      checkUpdate();
       break;
     case GAME_SCREENS.PLAYING:
       if (game.prevScreen === GAME_SCREENS.CHARACTER_SELECT) {
@@ -1282,8 +1283,8 @@ const TITLE_CAST = ['dad', 'mom', 'kid', 'teen'];
 function drawTitleScreen(t) {
   const byTouch = game.inputMode === 'touch';
   const ground = wide ? 716 : 1112;
-  const invited = pwa.invite && byTouch;
-  const size = wide ? (invited ? 1.5 : 2) : 2.5;   // in orizzontale l'invito sta sopra le teste, non davanti
+  const invited = pwa.newer || (pwa.invite && byTouch);
+  const size = wide ? (invited ? 1.5 : 2) : 2.5;   // in orizzontale l'avviso sta sopra le teste, non davanti
   const step = wide ? Math.min(300, WIDTH * 0.2) : 230;
   paintArea(levelDefinitions[0], 0, wide ? 300 : 410, wide ? 2 : 2.3, ground);
 
@@ -1314,7 +1315,8 @@ function drawTitleScreen(t) {
   ctx.drawImage(logoImage, 427, 0, 1, 178, WIDTH - side, top, side, h);
   ctx.drawImage(logoImage, (WIDTH - w) / 2, top, w, h);
 
-  if (invited) drawInvite();
+  if (pwa.newer) drawUpdate({ x: WIDTH / 2 - 430, y: wide ? 344 : 486, w: 860, h: wide ? 104 : 148 });
+  else if (invited) drawInvite();
 
   const foot = wide ? 744 : 1186;
   pixelRect(0, foot, WIDTH, HEIGHT - foot, '#020816');
@@ -1350,6 +1352,13 @@ function drawInvite() {
   ui.button(button ? 'Aggiungi' : 'Ho capito', { x: x + w - 274, y: y + (h - 80) / 2, w: 250, h: 80 }, button ? install : inviteSeen, { size: 42, fill: '#3a2c63', edge: '#51407f' });
 }
 
+// Solo nel titolo e nella scelta dell'eroe: durante una partita non si vede e non succede niente.
+function drawUpdate(box) {
+  ui.panel(box.x, box.y, box.w, box.h, palette.energy);
+  ui.text('Nuova versione pronta', { x: box.x + 24, y: box.y + 8, w: box.w - 334, h: box.h - 16 }, { size: 52, color: '#ffe66d' });
+  ui.button('AGGIORNA', { x: box.x + box.w - 294, y: box.y + (box.h - 80) / 2, w: 270, h: 80 }, updateNow, { size: 46 });
+}
+
 function drawCharacterSelection() {
   const ground = wide ? 760 : 1180;
   paintArea(levelDefinitions[0], 0, 20, wide ? 2 : 2.3, ground);
@@ -1361,8 +1370,11 @@ function drawCharacterSelection() {
     : { title: 70, titleH: 150, cards: 280, cardH: 560, gap: 20, info: 888, infoH: 260, foot: 1190, footH: 130 };
   if (!wide) pixelRect(0, 1240, WIDTH, HEIGHT - 1240, '#020816');
 
-  ui.panel(cx - 430, at.title, 860, at.titleH, palette.hudLine);
-  ui.text('SCEGLI IL TUO PERSONAGGIO', { x: cx - 406, y: at.title + 8, w: 812, h: at.titleH - 16 }, { size: 60, color: '#ffe66d', align: 'center' });
+  if (pwa.newer) drawUpdate({ x: cx - 430, y: at.title, w: 860, h: at.titleH });
+  else {
+    ui.panel(cx - 430, at.title, 860, at.titleH, palette.hudLine);
+    ui.text('SCEGLI IL TUO PERSONAGGIO', { x: cx - 406, y: at.title + 8, w: 812, h: at.titleH - 16 }, { size: 60, color: '#ffe66d', align: 'center' });
+  }
 
   const count = characterOptions.length;
   const room = Math.min(1400, WIDTH - safe.left - safe.right);
@@ -2194,7 +2206,7 @@ function begin() {
   document.getElementById('loading').remove();
   requestAnimationFrame(render);
   offerInstall();
-  startOffline();
+  startOffline(() => MENUS.has(game.screen));
 }
 
 document.getElementById('load-again').addEventListener('click', start);

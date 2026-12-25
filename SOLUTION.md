@@ -42,7 +42,7 @@ FamilyGame/
 ├── wrangler.jsonc            # Worker statico "familygame"
 ├── art/                      # disegni originali, mai modificati; art/scenes/ = fondali derivati
 ├── tools/                    # build.mjs, optimize-art.mjs, serve.mjs, scenes/ (fondali)
-├── tests/                    # smoke, layout, touch (dita vere), bots, screens (foto)
+├── tests/                    # smoke, layout, touch (dita vere), bots, app, offline, update, load (tempi), screens (foto)
 ├── docs/playtest/            # REPORT.md e BACKGROUNDS.md: prove e misure per versione
 └── project/
     ├── index.html            # pagina del gioco: layout, controlli touch
@@ -53,7 +53,10 @@ FamilyGame/
     ├── level-data.js         # unisce config, terreno e modifiche salvate
     ├── storage.js            # dove si salvano le modifiche (dispositivo o server)
     ├── runtime.js            # dice se un server c'è: falso nel sito statico
-    ├── version.js            # versione e impronta degli asset
+    ├── version.js            # versione, impronte, interruttore della copia senza rete
+    ├── pwa.js                # copia senza rete, avviso di versione nuova, invito per la schermata Home
+    ├── sw.js, sw-off.js      # service worker, e quello che lo spegne
+    ├── manifest.webmanifest  # nome, icone e colori dell'app
     ├── terrain-editor.html/js
     ├── _headers, 404.html    # cache e pagina d'errore su Cloudflare
     ├── fonts/                # Press Start 2P e Baloo 2 (OFL)
@@ -475,3 +478,21 @@ I fotogrammi sono ritagli di due fogli WebP descritti da `assets/sprites/atlas.j
 Tutte le immagini arrivano prima del titolo (`preload` in `assets.js`): in partita la rete non serve più.
 La barra conta i byte veri, con i pesi che la build scrive in `version.js`. Ogni file ha tre tentativi; dopo 15 s di
 silenzio si considera perso. Se non basta compare **Riprova**, che scarica solo ciò che manca.
+
+### Senza rete e aggiornamenti
+
+`tools/build.mjs` calcola una sola impronta del gioco (`BUILD`, versione più contenuto) e la scrive nell'indirizzo di ogni
+file di codice, in `version.js`, nella pagina e in `sw.js`, insieme all'elenco dei file letto da `dist/`. Gli asset portano
+la loro impronta (`ASSET_TAG`), i font ciascuno la sua.
+
+| Richiesta | Chi risponde |
+|---|---|
+| Pagina | la rete; dopo 4 s, o con un errore del server, la copia |
+| Indirizzo con `?v=` | la copia, altrimenti la rete: se il file cambia cambia l'indirizzo |
+| Editor | sempre la rete; senza rete si torna al gioco |
+
+- **Installazione:** tutti i file o nessuno. Il codice deve dichiarare `BUILD`, gli altri avere il peso previsto.
+- **Versione nuova:** resta in attesa. `pwa.newer` accende l'avviso solo in titolo e scelta dell'eroe; `updateNow` la attiva
+  e ricarica solo se si è ancora in un menu. Se la pagina è già quella nuova si attiva in silenzio.
+- **Copia cancellata dal telefono:** `controlla` la rifà alla prossima apertura.
+- **Un file nuovo** in `project/` va aggiunto a `SHIP`; se non serve al gioco, anche a `NOT_GAME`.

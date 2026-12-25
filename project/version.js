@@ -6,3 +6,5 @@ export const ASSET_TAG = '';
 export const ASSET_SIZES = {};
 // Versione più impronta di tutto il gioco: la stessa in pagina, codice e service worker. La scrive la build.
 export const BUILD = '';
+// Freno d'emergenza per la copia senza rete: con `false` la build pubblica un sw.js che si toglie da solo (README).
+export const OFFLINE = true;

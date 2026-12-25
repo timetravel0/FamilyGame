@@ -1,34 +1,11 @@
 // Senza rete vuol dire col server spento davvero: si ricarica, si gioca, si finisce.   npm run test:all
-import fs from 'node:fs';
 import net from 'node:net';
 import path from 'node:path';
-import { chromium } from 'playwright-core';
-import { serve } from '../tools/serve.mjs';
-import { launchOptions, page, publish, root, sleep } from './lib.mjs';
+import { page, publish, root, sleep } from './lib.mjs';
 import { playUntil, press, screenOf, tapGame } from './player.mjs';
+import { asked, badge, browser, copies, finish, installed, load, must, offline, online, port, ready, real, step, url, version } from './site.mjs';
 
-let failed = 0;
-const check = (name, ok, detail = '') => { if (!ok) failed++; console.log(`${ok ? 'ok  ' : 'ERRORE'} ${name}${detail !== '' ? ` (${detail})` : ''}`); };
-const step = async (name, run) => { try { const detail = await run(); check(name, true, detail ?? ''); } catch (error) { check(name, false, error.message.split('\n')[0]); } };
-const must = (ok, why) => { if (!ok) throw new Error(why); };
-
-const PORT = 3192;
-const url = `http://localhost:${PORT}/`;
-let site = null;
-let asked = [];
-const online = async (folder) => { await site?.close(); site = await serve(folder, PORT, { live: true, seen: (what) => asked.push(what) }); };
-const offline = async () => { await site?.close(); site = null; };
-
-const version = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')).version;
 const now = publish();      // il gioco di oggi, con in più la finestra per le prove
-const browser = await chromium.launch(launchOptions());
-const ready = (p) => p.waitForSelector('#loading', { state: 'detached', timeout: 30000 });
-const load = async (p) => { await p.goto(url); await ready(p); };
-const caches = (p) => p.evaluate(async () => { const out = {}; for (const key of await window.caches.keys()) out[key] = (await (await window.caches.open(key)).keys()).map((r) => r.url.replace(location.origin, '')); return out; });
-const installed = (p) => p.evaluate(async () => { await navigator.serviceWorker.ready; });
-const badge = (p) => p.evaluate(async () => { __fg.ui.audit = []; await new Promise((r) => setTimeout(r, 150)); const t = __fg.ui.audit.map((one) => one.text).find((one) => /^v\d/.test(one)); __fg.ui.audit = null; return t; });
-// Senza rete il browser scrive da sé che il controllo di aggiornamento non è riuscito: non è un errore del gioco
-const real = (p) => p.problems.filter((one) => !/sw\.js/.test(one));
 
 // Il sito identico a quello che va online, senza finestre di prova
 await step('dist/ così com\'è: aperto con la rete, si riapre e si gioca senza', async () => {
@@ -51,11 +28,11 @@ await step('dist/ così com\'è: aperto con la rete, si riapre e si gioca senza'
 const p = await page(browser, { offline: true });
 let files = [];
 await step('la copia ha tutto il gioco e niente dell\'editor', async () => {
-  asked = [];
+  asked.length = 0;
   await online(now);
   await load(p);
   await installed(p);
-  const kept = await caches(p);
+  const kept = await copies(p);
   const names = Object.keys(kept);
   must(names.length === 1 && names[0].startsWith(`famiglia-${version}-`), names.join());
   files = kept[names[0]];
@@ -93,13 +70,13 @@ await step('con la rete l\'editor si apre e non lascia copie', async () => {
   await online(now);
   await p.goto(`${url}terrain-editor`);
   await p.waitForSelector('#sections canvas', { timeout: 10000 });
-  const kept = Object.values(await caches(p)).flat();
+  const kept = Object.values(await copies(p)).flat();
   must(kept.length === files.length && !kept.some((file) => /editor/.test(file)), kept.length);
 });
 await step('rete che non risponde: dopo quattro secondi si gioca con la copia', async () => {
   await offline();
   const mute = net.createServer(() => {});
-  await new Promise((r) => mute.listen(PORT, r));
+  await new Promise((r) => mute.listen(port, r));
   const started = Date.now();
   await p.goto(url);
   await ready(p);
@@ -110,6 +87,4 @@ await step('rete che non risponde: dopo quattro secondi si gioca con la copia', 
   return `${(waited / 1000).toFixed(1)} s`;
 });
 
-await browser.close();
-await offline();
-process.exit(failed ? 1 : 0);
+await finish();

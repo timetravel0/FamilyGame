@@ -8,18 +8,24 @@ const CACHE = PREFIX + BUILD;
 const PATIENCE = 4000;    // una rete più lenta di così vale come nessuna rete
 
 // O si tiene tutto, della stessa versione, o niente: si riproverà alla prossima visita.
-self.addEventListener('install', (event) => {
-  event.waitUntil((async () => {
-    const files = await Promise.all(FILES.map(async ([url, size]) => [url, await (size ? takeAsset(url, size) : takeCode(url))]));
-    try {
-      const cache = await caches.open(CACHE);
-      await Promise.all(files.map(([url, response]) => cache.put(url, response)));
-    } catch (error) {
-      await caches.delete(CACHE);   // spazio finito a metà
-      throw error;
-    }
-  })());
-});
+self.addEventListener('install', (event) => { event.waitUntil(keep()); });
+
+async function keep() {
+  const files = await Promise.all(FILES.map(async ([url, size]) => [url, await (size ? takeAsset(url, size) : takeCode(url))]));
+  try {
+    const cache = await caches.open(CACHE);
+    await Promise.all(files.map(([url, response]) => cache.put(url, response)));
+  } catch (error) {
+    await caches.delete(CACHE);   // spazio finito a metà
+    throw error;
+  }
+}
+
+// Il telefono può liberare spazio per conto suo: se la copia manca o è incompleta si rifà.
+async function repair() {
+  const found = (await caches.has(CACHE)) ? (await (await caches.open(CACHE)).keys()).length : 0;
+  if (found < FILES.length) await keep().catch(() => {});   // rete assente o versione già superata: la prossima volta
+}
 
 const fresh = (url) => fetch(url, { cache: 'reload' });
 
@@ -39,6 +45,13 @@ async function takeAsset(url, size) {
   }
   throw new Error(`file incompleto: ${url}`);
 }
+
+// Una versione nuova aspetta qui finché la pagina, dal menu, non dice «attiva» o il gioco non viene chiuso.
+self.addEventListener('message', (event) => {
+  if (event.data === 'build') event.ports[0]?.postMessage(BUILD);
+  if (event.data === 'attiva') self.skipWaiting();
+  if (event.data === 'controlla') event.waitUntil(repair());
+});
 
 self.addEventListener('activate', (event) => {
   event.waitUntil((async () => {

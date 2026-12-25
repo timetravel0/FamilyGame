@@ -23,7 +23,7 @@ export async function open(folder = 'dist') {
 }
 
 // Solo nel test: in coda a main.js, una finestra sullo stato interno. I file del gioco non cambiano.
-export const WINDOW = ';window.__fg = { game, pwa, controls, ui, touch, setControlState, setGameScreen, updateGame, confirmCharacterSelection, retry: retryFromArea, surf: getTerrainSurfaceAt, place: placeFamilyAt, loadLevel: loadLevelState, ready: () => true, scaleOf: (s) => sectionScale(getCurrentLevelDefinition(), s), get areas() { return LEVEL_SEGMENTS.length; } };';
+export const WINDOW = ';window.__fg = { game, pwa, updateNow, controls, ui, touch, setControlState, setGameScreen, updateGame, confirmCharacterSelection, retry: retryFromArea, surf: getTerrainSurfaceAt, place: placeFamilyAt, loadLevel: loadLevelState, ready: () => true, scaleOf: (s) => sectionScale(getCurrentLevelDefinition(), s), get areas() { return LEVEL_SEGMENTS.length; } };';
 
 export async function page(browser, { width = 390, height = 844, touch = true, expose = false, context = null, offline = false } = {}) {
   // Con il service worker attivo Playwright non può modificare le risposte: lo si accende solo dove è lui la prova

@@ -31,6 +31,11 @@ const fill = (file, blank, value) => {
 };
 for (const item of SHIP) fs.cpSync(path.join(from, item), path.join(dist, item), { recursive: true });
 
+// Freno d'emergenza: un service worker che si toglie da solo al posto di quello vero
+const off = /OFFLINE = false/.test(read('version.js'));
+if (off) fs.copyFileSync(path.join(from, 'sw-off.js'), path.join(dist, 'sw.js'));
+else if (!/OFFLINE = true/.test(read('version.js'))) fail('OFFLINE in version.js può essere solo true o false');
+
 // Una sola versione ovunque
 const version = read('version.js').match(/VERSION = '([^']+)'/)[1];
 for (const file of ['package.json', 'project/package.json']) {
@@ -84,8 +89,10 @@ const address = (file) => {
 };
 const offline = game.map((file) => [address(file), CODE.test(file) ? 0 : fs.statSync(path.join(dist, file)).size]);
 const weight = game.reduce((sum, file) => sum + fs.statSync(path.join(dist, file)).size, 0);
-fill('sw.js', "BUILD = ''", `BUILD = '${build}'`);
-fill('sw.js', 'FILES = []', `FILES = ${JSON.stringify(offline)}`);
+if (!off) {
+  fill('sw.js', "BUILD = ''", `BUILD = '${build}'`);
+  fill('sw.js', 'FILES = []', `FILES = ${JSON.stringify(offline)}`);
+}
 
 let total = 0;
 for (const file of list(dist)) {
@@ -94,4 +101,4 @@ for (const file of list(dist)) {
   if (size > MAX_FILE) fail(`${path.relative(dist, file)} pesa ${(size / 1024).toFixed(0)} KB, il limite è 500`);
 }
 if (total > MAX_TOTAL) fail(`il sito pesa ${(total / 1e6).toFixed(1)} MB, il limite è 5`);
-console.log(`dist/ pronta: ${build}, asset ${tag}, ${list(dist).length} file, ${(total / 1e6).toFixed(2)} MB; senza rete ${offline.length} file, ${(weight / 1e6).toFixed(2)} MB`);
+console.log(`dist/ pronta: ${build}, asset ${tag}, ${list(dist).length} file, ${(total / 1e6).toFixed(2)} MB; ${off ? 'COPIA SENZA RETE SPENTA' : `senza rete ${offline.length} file, ${(weight / 1e6).toFixed(2)} MB`}`);
