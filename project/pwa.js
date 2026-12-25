@@ -1,4 +1,6 @@
-// Il gioco come app: invito ad aggiungerlo alla schermata Home.
+// Il gioco come app: copia per giocare senza rete, invito ad aggiungerlo alla schermata Home.
+import { BUILD } from './version.js';
+
 const SEEN = 'familygame-invito';
 
 export const pwa = {
@@ -33,4 +35,13 @@ export function install() {
   prompt?.prompt();
   prompt = null;
   inviteSeen();
+}
+
+// Si chiama a gioco già pronto: la copia per giocare senza rete non ruba banda al caricamento.
+// In sviluppo BUILD è vuoto e non si tiene niente.
+export async function startOffline() {
+  if (!BUILD || !navigator.serviceWorker) return;
+  try {
+    await navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' });
+  } catch { /* navigazione privata o rete assente: si gioca lo stesso */ }
 }

@@ -20,7 +20,7 @@ function readRules(file) {
   return rules;
 }
 
-export function serve(folder, port = 0, { live = false, slow = null } = {}) {
+export function serve(folder, port = 0, { live = false, slow = null, seen = null } = {}) {
   const base = path.resolve(folder);
   const rules = live ? readRules(path.join(base, '_headers')) : [];
   // `slow: { latency, bytes }`: una linea sola, con attesa in ms e byte al secondo, divisa tra tutte le richieste
@@ -35,6 +35,7 @@ export function serve(folder, port = 0, { live = false, slow = null } = {}) {
     res.end();
   };
   const server = http.createServer(async (req, res) => {
+    seen?.(req.url);
     if (slow) await new Promise((r) => setTimeout(r, slow.latency));
     let file = path.join(base, decodeURIComponent(new URL(req.url, 'http://localhost').pathname));
     if (!file.startsWith(base)) { res.writeHead(403).end(); return; }

@@ -4,3 +4,5 @@ export const VERSION = '1.14.0';
 export const ASSET_TAG = '';
 // Peso dei file, per la barra di caricamento. Anche questo lo scrive la build.
 export const ASSET_SIZES = {};
+// Versione più impronta di tutto il gioco: la stessa in pagina, codice e service worker. La scrive la build.
+export const BUILD = '';

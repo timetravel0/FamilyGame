@@ -233,6 +233,15 @@
       <button class="round" id="btn-ability" type="button"><svg id="ability-icon" viewBox="0 0 24 24" aria-hidden="true"></svg><span id="ability-name"></span></button>
       <button class="round" id="btn-jump" type="button" aria-label="Salta"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20V5M5 12l7-7 7 7"/></svg><span>SALTA</span></button>
     </div>
-    <script type="module" src="./main.js"></script>
+    <script>
+      // Il codice stesso non è arrivato: main.js non può dirlo, quindi lo dice la pagina
+      function codeLost() {
+        document.getElementById('load-text').textContent = 'Non riesco a caricare il gioco. Controlla la connessione.';
+        const again = document.getElementById('load-again');
+        again.hidden = false;
+        again.onclick = () => location.reload();
+      }
+    </script>
+    <script type="module" src="./main.js" onerror="codeLost()"></script>
   </body>
 </html>

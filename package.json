@@ -10,7 +10,7 @@
     "dev": "node tools/serve.mjs project 3000",
     "preview": "wrangler dev",
     "test": "npm run build && node tests/smoke.mjs",
-    "test:all": "npm test && node tests/layout.mjs && node tests/touch.mjs && node tests/bots.mjs && node tests/app.mjs",
+    "test:all": "npm test && node tests/layout.mjs && node tests/touch.mjs && node tests/bots.mjs && node tests/app.mjs && node tests/offline.mjs",
     "deploy": "npm test && wrangler deploy"
   },
   "devDependencies": {

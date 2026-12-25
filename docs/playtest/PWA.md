@@ -33,3 +33,17 @@ Diverso da come lo raccontava il prompt:
   e iPad; dove il browser sa farlo da solo c'è il pulsante **Aggiungi**. Chi lo ignora gioca con un tocco come prima.
 
 Prove: `tests/app.mjs`, 15 controlli; due schermate in più in `tests/layout.mjs`, 195 combinazioni, 0 problemi.
+
+## M2 — Senza rete
+
+- **Con la rete vince sempre il sito.** La pagina si chiede al server; solo se non risponde entro 4 s, o dà errore,
+  si usa la copia.
+- **Tutto o niente.** La build scrive in `sw.js` l'elenco letto da `dist/` (39 file, 3,16 MB) e una sola impronta, tipo
+  `1.15.0-8c1748ced8`, in pagina, codice e service worker. Se un file dichiara un'altra versione o ha un peso diverso,
+  non si tiene niente e si riprova alla visita dopo.
+- **Diverso da Tennis:** l'impronta segue il contenuto, non solo il numero. Se si pubblica una correzione senza alzare
+  la versione, i bambini la ricevono lo stesso.
+- **Le immagini non si riscaricano:** la copia parte a titolo aperto e prende quelle già arrivate. A un
+  aggiornamento di solo codice passano poche centinaia di KB.
+- **Editor fuori:** né copiato né tenuto. Dall'icona, senza rete, il pulsante Editor riporta al gioco.
+- Se il codice non arriva alla prima visita ora compare **Riprova**: prima la barra restava ferma a zero.

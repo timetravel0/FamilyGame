@@ -3,7 +3,7 @@ import { SHEETS, assetUrl, drawFrame, loadFrames, loadImage, loadStrip, migrateO
 import { createControls } from './controls.js';
 import { createUi } from './ui.js';
 import { load } from './storage.js';
-import { install, inviteSeen, offerInstall, pwa } from './pwa.js';
+import { install, inviteSeen, offerInstall, pwa, startOffline } from './pwa.js';
 import { VERSION } from './version.js';
 import { BAND_Y, GROUND_MARGIN, SCENE_HEIGHT, SOURCE_WIDTH, VIEW_SCALE, WORLD_SCALE, buildLevels, isScene, sceneBottom, sceneTop, sectionScale, sectionWidth } from './level-data.js';
 
@@ -2194,6 +2194,7 @@ function begin() {
   document.getElementById('loading').remove();
   requestAnimationFrame(render);
   offerInstall();
+  startOffline();
 }
 
 document.getElementById('load-again').addEventListener('click', start);
