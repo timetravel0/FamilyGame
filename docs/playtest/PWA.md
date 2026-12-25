@@ -56,3 +56,51 @@ Prove: `tests/app.mjs`, 15 controlli; due schermate in più in `tests/layout.mjs
 - Se un bambino tocca AGGIORNA e un attimo dopo sta già giocando, la partita resta e l'avviso torna al menu dopo.
 - **Spegnimento:** `OFFLINE = false` in `project/version.js`, spiegato nel README e provato: la copia sparisce, i salvataggi no.
 - `_headers`: `sw.js` e manifest mai tenuti; immagini e font per un anno come prima.
+
+## M4 — Prove e misure (v1.15.0)
+
+| | v1.14.0 | v1.15.0 |
+|---|---|---|
+| Si gioca a freddo, 10 Mbit/s e 40 ms, mediana di 5 | 3127 ms | 3124 ms |
+| Si gioca al ritorno | 1014 ms | 935 ms |
+| Prima immagine | 160 ms | 152 ms |
+| Senza rete | non si apre | si gioca tutto |
+| Copia sul telefono | — | 39 file, **3,16 MB** (limite 50) |
+| `dist/` | 40 file, 3,06 MB | 46 file, 3,26 MB |
+
+Tempi rimisurati uno dopo l'altro sullo stesso computer (`node tests/load.mjs`): per questo la v1.14.0 differisce di
+pochi millesimi da M0.
+
+`npm run test:all`, tutto verde: «Tutto a posto: v1.15.0», «247 combinazioni, 0 problemi», 95 controlli `ok`, 0 errori.
+Difficoltà identica a prima: bambino 100%, distratto 90%, salti a caso 90%, corre 100%, mai salto 0%.
+
+**Senza rete** (`tests/offline.mjs`, server spento davvero): si ricarica, livello 1 giocato col tocco dall'inizio alla fine
+in 14 s, poi il livello 2 fino alla vittoria. Rete che non risponde: si parte dopo 4,9 s.
+
+**Aggiornamento** (`tests/update.mjs`, build vere di altre versioni): arriva in partita e il livello si finisce; avviso
+solo al menu; dopo AGGIORNA comandi, terreno e disegno dell'editor sono identici. Provati anche: chi ignora l'avviso, due
+schede, pubblicazione a metà, immagine troncata, copia cancellata dal telefono, spegnimento e riaccensione.
+
+**Fuori dalla suite, a mano:** `wrangler dev` (runtime di Cloudflare) con intestazioni e indirizzi veri, poi spento;
+WebKit, il motore di Safari: copia completa, gioco senza rete, aggiornamento dal menu con le preferenze intatte.
+
+Nessuno stop point raggiunto.
+
+### Residui
+
+1. **iPhone vero:** WebKit su computer non è Safari su iPhone. Icona, modalità aereo e ritorno dopo giorni li prova Daniele.
+2. **L'icona ha una memoria sua.** Va aperta una volta con la rete, altrimenti senza rete non parte.
+   I disegni fatti in Safari non passano da soli.
+3. **Orizzontale:** il manifest lo chiede come da prompt. iPhone lo ignora e si gioca nei due versi; su Android
+   l'app installata resta in orizzontale. Per averli entrambi: `"orientation": "any"`.
+4. **Partita a metà:** il gioco non salva a che punto si è, era già così. Se il telefono chiude l'app si ricomincia.
+5. **Invito mostrato una volta sola:** se il primo ad aprire è un bambino, il genitore non lo vede. Le istruzioni sono nel README.
+6. **Pubblicazione** non verificata da qui: vale il badge `v1.15.0` sul sito.
+
+### Tre minuti su iPhone
+
+1. Safari, apri il gioco: badge `v1.15.0`, l'invito compare sotto il logo. *Condividi → Aggiungi alla schermata Home*.
+2. L'icona è Lollo davanti al paese, il nome è «Famiglia». Aprila con la rete e aspetta dieci secondi nel titolo.
+3. Chiudi l'app del tutto. **Modalità aereo**, Wi-Fi spento. Apri l'icona: si gioca il livello 1 fino in fondo?
+4. Gira il telefono: pulsanti lontani da tacca e barra in basso, anche senza la barra di Safari?
+5. In pausa scegli *Salto a sinistra*. Alla prossima versione: avviso nel menu, AGGIORNA, e il salto è ancora a sinistra.
