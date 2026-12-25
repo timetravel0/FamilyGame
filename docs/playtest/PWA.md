@@ -23,3 +23,13 @@ Diverso da come lo raccontava il prompt:
   (`familygame-sprites`, `familygame-terrain`) e le scelte dei comandi (`familygame-comandi`): sono questi i
   salvataggi che un aggiornamento non deve toccare.
 - **Verso del telefono:** si gioca in verticale e in orizzontale, non solo in orizzontale.
+
+## M1 — Icona e invito
+
+- `project/manifest.webmanifest`: nome, italiano, schermo intero, viola del gioco, orizzontale.
+- Icone 180, 192, 512 e una per Android che ritaglia i bordi: Lollo davanti al paese, solo pixel già dipinti
+  (`tools/optimize-art.mjs`). Anche la 180 è rifatta: mostrava la scritta della maglia, ora si ferma sopra.
+- Nel titolo, una volta sola: «Per i grandi: tocca Condividi, poi «Aggiungi alla schermata Home»». Solo su iPhone
+  e iPad; dove il browser sa farlo da solo c'è il pulsante **Aggiungi**. Chi lo ignora gioca con un tocco come prima.
+
+Prove: `tests/app.mjs`, 15 controlli; due schermate in più in `tests/layout.mjs`, 195 combinazioni, 0 problemi.

@@ -9,7 +9,7 @@ const from = path.join(root, 'project');
 const dist = path.join(root, 'dist');
 // Il server di sviluppo (server.js, package.json) resta fuori.
 const SHIP = ['index.html', 'terrain-editor.html', '404.html', '_headers', 'main.js', 'ui.js', 'controls.js', 'assets.js', 'level-data.js',
-  'storage.js', 'runtime.js', 'version.js', 'audio.js', 'terrain-editor.js', 'fonts', 'assets'];
+  'storage.js', 'runtime.js', 'version.js', 'audio.js', 'pwa.js', 'manifest.webmanifest', 'terrain-editor.js', 'fonts', 'assets'];
 const MAX_FILE = 500 * 1024;
 const MAX_TOTAL = 5 * 1024 * 1024;
 
@@ -44,6 +44,11 @@ for (const file of list(dist).filter((f) => /\.(js|html|css)$/.test(f))) {
     if (!fs.existsSync(path.join(path.dirname(file), ref))) fail(`${path.relative(dist, file)} cita ${ref}, che non c'è`);
   }
   if (/(?:src|href)="https?:|url\(["']?https?:/.test(text)) fail(`${path.relative(dist, file)} carica risorse da un altro sito`);
+}
+
+// Le icone del manifest ci sono davvero
+for (const { src } of JSON.parse(fs.readFileSync(path.join(dist, 'manifest.webmanifest'), 'utf8')).icons) {
+  if (!fs.existsSync(path.join(dist, src))) fail(`il manifest cita ${src}, che non c'è`);
 }
 
 let total = 0;

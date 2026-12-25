@@ -72,10 +72,16 @@ for (const [sheet, { names, walk }] of Object.entries(SHEETS)) {
 }
 fs.writeFileSync(out('sprites/atlas.json'), JSON.stringify(atlas));
 
-// Icona del sito: Lollo davanti al paese, solo pixel già dipinti
-const sky = await sharp(art('level.png')).extract({ left: 480, top: 90, width: 150, height: 150 }).resize(180, 180, { kernel: 'nearest' }).toBuffer();
-const kid = await sharp(art('character-sprites/kid/idle_right.png')).extract({ left: 0, top: 0, width: 64, height: 72 }).resize(160, 180, { kernel: 'nearest' }).toBuffer();
-await sharp(sky).composite([{ input: kid, left: 10, top: 0 }]).png({ palette: true }).toFile(out('ui/icon-180.png'));
+// Icone: Lollo davanti al paese, solo pixel già dipinti. Ci si ferma sopra la scritta della maglia (riga 60).
+// `maskable` è per Android, che ritaglia i bordi: Lollo è più piccolo e sta nel cerchio centrale.
+const sky = await sharp(art('level.png')).extract({ left: 480, top: 90, width: 150, height: 150 }).toBuffer();
+const kid = await sharp(art('character-sprites/kid/idle_right.png')).extract({ left: 0, top: 0, width: 64, height: 60 }).toBuffer();
+for (const [name, size, width] of [['icon-180', 180, 180], ['icon-192', 192, 192], ['icon-512', 512, 512], ['icon-maskable-512', 512, 384]]) {
+  const height = Math.round(width * 60 / 64);
+  await sharp(await sharp(sky).resize(size, size, { kernel: 'nearest' }).toBuffer())
+    .composite([{ input: await sharp(kid).resize(width, height, { kernel: 'nearest', fit: 'fill' }).toBuffer(), left: (size - width) / 2, top: size - height }])
+    .png({ palette: true }).toFile(out(`ui/${name}.png`));
+}
 
 let total = 0;
 for (const dir of ['levels', 'sprites', 'ui']) for (const f of fs.readdirSync(out(dir))) {

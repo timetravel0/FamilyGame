@@ -5,6 +5,8 @@ const { site, browser, close } = await open('dist');
 const SIZES = [[568, 320, true], [740, 360, true], [932, 430, true], [1180, 820, true], [360, 640, true], [390, 844, true], [390, 664, true], [430, 932, true], [844, 390, true], [667, 331, true], [820, 1180, true], [1280, 800, false], [1366, 600, false]];
 const STATES = {
   titolo: () => {},
+  'invito a parole': () => { __fg.pwa.invite = 'ios'; },
+  'invito col pulsante': () => { __fg.pwa.invite = 'button'; },
   ...Object.fromEntries([0, 1, 2, 3, 4].map((i) => [`scelta ${i + 1}`, new Function(`if (__fg.game.screen !== 'characterSelect') __fg.setGameScreen('characterSelect'); __fg.game.selectedOptionIndex = ${i};`)])),
   gioco: () => { __fg.game.selectedOptionIndex = 4; __fg.confirmCharacterSelection(); },
   'comandi grandi': () => { __fg.touch.toggle('large'); },

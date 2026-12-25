@@ -3,6 +3,7 @@ import { SHEETS, assetUrl, drawFrame, loadFrames, loadImage, loadStrip, migrateO
 import { createControls } from './controls.js';
 import { createUi } from './ui.js';
 import { load } from './storage.js';
+import { install, inviteSeen, offerInstall, pwa } from './pwa.js';
 import { VERSION } from './version.js';
 import { BAND_Y, GROUND_MARGIN, SCENE_HEIGHT, SOURCE_WIDTH, VIEW_SCALE, WORLD_SCALE, buildLevels, isScene, sceneBottom, sceneTop, sectionScale, sectionWidth } from './level-data.js';
 
@@ -937,6 +938,7 @@ function setGameScreen(newScreen) {
   game.screen = newScreen;
   game.overlayAlpha = 0;
   game.overlayTimer = 0;
+  if (game.prevScreen === GAME_SCREENS.TITLE_SCREEN) inviteSeen();
 
   switch (newScreen) {
     case GAME_SCREENS.TITLE_SCREEN:
@@ -1280,7 +1282,8 @@ const TITLE_CAST = ['dad', 'mom', 'kid', 'teen'];
 function drawTitleScreen(t) {
   const byTouch = game.inputMode === 'touch';
   const ground = wide ? 716 : 1112;
-  const size = wide ? 2 : 2.5;
+  const invited = pwa.invite && byTouch;
+  const size = wide ? (invited ? 1.5 : 2) : 2.5;   // in orizzontale l'invito sta sopra le teste, non davanti
   const step = wide ? Math.min(300, WIDTH * 0.2) : 230;
   paintArea(levelDefinitions[0], 0, wide ? 300 : 410, wide ? 2 : 2.3, ground);
 
@@ -1311,6 +1314,8 @@ function drawTitleScreen(t) {
   ctx.drawImage(logoImage, 427, 0, 1, 178, WIDTH - side, top, side, h);
   ctx.drawImage(logoImage, (WIDTH - w) / 2, top, w, h);
 
+  if (invited) drawInvite();
+
   const foot = wide ? 744 : 1186;
   pixelRect(0, foot, WIDTH, HEIGHT - foot, '#020816');
   pixelRect(0, foot, WIDTH, 10, palette.hudLine);
@@ -1330,6 +1335,19 @@ function drawTitleScreen(t) {
     ui.text(hint, { x: 28, y: 1356, w: game.edited ? 640 : 830, h: 62 }, { size: 42, color: '#cfe6ff' });
     ui.text(version, { x: game.edited ? 690 : 870, y: 1356, w: game.edited ? 362 : 182, h: 62 }, { size: 40, color: '#cfc4f0', align: 'right' });
   }
+}
+
+// Per i grandi, una volta sola. Non ferma nessuno: toccando altrove si gioca.
+function drawInvite() {
+  const button = pwa.invite === 'button';
+  const text = button ? 'Per i grandi: metti il gioco sulla schermata Home' : 'Per i grandi: tocca Condividi, poi «Aggiungi alla schermata Home»';
+  const w = wide ? Math.min(1240, WIDTH - safe.left - safe.right) : 1000;
+  const x = (WIDTH - w) / 2;
+  const y = wide ? 344 : 486;
+  const h = wide ? 104 : 148;
+  ui.panel(x, y, w, h, palette.hudLine);
+  ui.text(text, { x: x + 24, y: y + 12, w: w - 314, h: h - 24 }, { size: 40, color: '#cfe6ff', lines: wide ? 2 : 3 });
+  ui.button(button ? 'Aggiungi' : 'Ho capito', { x: x + w - 274, y: y + (h - 80) / 2, w: 250, h: 80 }, button ? install : inviteSeen, { size: 42, fill: '#3a2c63', edge: '#51407f' });
 }
 
 function drawCharacterSelection() {
@@ -2117,17 +2135,15 @@ canvas.addEventListener('pointerup', (event) => {
   canvasTouch = null;
   if (!start || start.id !== event.pointerId || start.screen !== game.screen) return;
 
-  if (game.screen === GAME_SCREENS.TITLE_SCREEN) {
-    setGameScreen(GAME_SCREENS.CHARACTER_SELECT);
-    return;
-  }
   const dx = event.clientX - start.x;
   if (game.screen === GAME_SCREENS.CHARACTER_SELECT && Math.abs(dx) > 40) {
     moveCharacterSelection(dx < 0 ? 1 : -1);
     return;
   }
   const rect = canvas.getBoundingClientRect();
-  ui.hit((event.clientX - rect.left) * (WIDTH / rect.width), (event.clientY - rect.top) * (HEIGHT / rect.height))?.action();
+  const button = ui.hit((event.clientX - rect.left) * (WIDTH / rect.width), (event.clientY - rect.top) * (HEIGHT / rect.height));
+  if (button) button.action();
+  else if (game.screen === GAME_SCREENS.TITLE_SCREEN) setGameScreen(GAME_SCREENS.CHARACTER_SELECT);   // nel titolo si tocca ovunque
 });
 
 function loadFonts() {
@@ -2177,6 +2193,7 @@ function begin() {
   syncShell();
   document.getElementById('loading').remove();
   requestAnimationFrame(render);
+  offerInstall();
 }
 
 document.getElementById('load-again').addEventListener('click', start);

@@ -21,10 +21,10 @@ export async function open(folder = 'dist') {
 }
 
 // Solo nel test: in coda a main.js, una finestra sullo stato interno. I file del gioco non cambiano.
-export const WINDOW = ';window.__fg = { game, controls, ui, touch, setControlState, setGameScreen, updateGame, confirmCharacterSelection, retry: retryFromArea, surf: getTerrainSurfaceAt, place: placeFamilyAt, loadLevel: loadLevelState, ready: () => true, scaleOf: (s) => sectionScale(getCurrentLevelDefinition(), s), get areas() { return LEVEL_SEGMENTS.length; } };';
+export const WINDOW = ';window.__fg = { game, pwa, controls, ui, touch, setControlState, setGameScreen, updateGame, confirmCharacterSelection, retry: retryFromArea, surf: getTerrainSurfaceAt, place: placeFamilyAt, loadLevel: loadLevelState, ready: () => true, scaleOf: (s) => sectionScale(getCurrentLevelDefinition(), s), get areas() { return LEVEL_SEGMENTS.length; } };';
 
-export async function page(browser, { width = 390, height = 844, touch = true, expose = false } = {}) {
-  const context = await browser.newContext({ viewport: { width, height }, hasTouch: touch, isMobile: touch, deviceScaleFactor: touch ? 2 : 1 });
+export async function page(browser, { width = 390, height = 844, touch = true, expose = false, context = null } = {}) {
+  context ||= await browser.newContext({ viewport: { width, height }, hasTouch: touch, isMobile: touch, deviceScaleFactor: touch ? 2 : 1 });
   const p = await context.newPage();
   p.problems = [];
   p.on('console', (m) => { if (['error', 'warning'].includes(m.type())) p.problems.push(`console ${m.type()}: ${m.text()} ${m.location().url || ''}`); });
