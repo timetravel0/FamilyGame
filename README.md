@@ -63,6 +63,10 @@ dell'editor in SQLite c'è il server facoltativo: vedi `project/SERVER-README.md
 | `npm test` | costruisce `dist/`, la apre in Chrome, arriva a giocare, fallisce a ogni errore in console |
 | `npm run test:all` | in più: 13 formati nei due versi, comandi con più dita, difficoltà misurata con 500 partite, partita intera a server spento, aggiornamenti |
 | `node tests/load.mjs dist` | quanto si aspetta alla prima visita e al ritorno |
+| `npm run fx` | ricompone il foglio degli effetti da `art/fx/` |
+| `node tests/played.mjs` | gioca i due livelli nei due versi, con tutti gli eroi, ed elenca gli effetti visti |
+| `node tests/same.mjs A B` | due build giocano allo stesso modo, passo per passo? |
+| `node tests/frames.mjs A B` | quanto costa un fotogramma |
 | `npm run build` | prepara `dist/`, esattamente ciò che va online |
 | `npm run preview` | prova `dist/` nel runtime di Cloudflare, sul proprio computer |
 | `npm run art` | rigenera gli asset leggeri da `art/` (fondali: vedi `tools/scenes/README.md`) |
@@ -101,7 +105,10 @@ che hanno già la copia la terrebbero.
 
 - `project/` il gioco e l'editor · `art/` i disegni originali e i fondali derivati, mai pubblicati così come sono
 - `project/assets/config.json` velocità, vite, stelle, nemici · `terrain.json` il terreno
-- `docs/playtest/` prove, misure e residui: `REPORT.md` fino alla v1.7, `BACKGROUNDS.md` per i fondali
+- `docs/playtest/` prove, misure e residui: `REPORT.md` fino alla v1.7, `BACKGROUNDS.md` per i fondali, `EFFECTS.md` per gli effetti
+- `docs/references.md` da dove viene ciò che non è nostro
 - `SOLUTION.md` come funziona dentro
 
 I font Press Start 2P e Baloo 2 sono inclusi con licenza OFL.
+
+Gli effetti sono generati con [OpenFX](https://github.com/selimagirel/OpenFX) di Selim.py, licenza MIT: vedi `docs/references.md`.

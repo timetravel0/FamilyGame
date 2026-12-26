@@ -23,3 +23,7 @@ con `tools/scenes/` (passi e comandi nel suo README) e pubblicati in versione co
 | Tre quadratini di colore fuori posto nell'area 2-2 | **coperti** con la collina accanto: erano difetti dell'originale |
 
 Nessuna immagine è stata generata da una descrizione testuale.
+
+# Effetti: `fx/`
+
+Fogli e JSON come usciti dall'editor OpenFX, uno per effetto. Si rifanno con `tools/fx/export.mjs`; provenienza in `docs/references.md`.

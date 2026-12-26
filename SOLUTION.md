@@ -48,6 +48,7 @@ FamilyGame/
     ├── index.html            # pagina del gioco: layout, controlli touch
     ├── main.js               # logica: loop, fisica, schermate
     ├── controls.js           # comandi touch: stick, salto, abilità, preferenze
+    ├── fx.js                 # effetti animati: un lettore per tutti i fogli
     ├── ui.js                 # testi, icone e pulsanti sul canvas
     ├── assets.js             # caricamento completo prima di iniziare, fogli sprite, disegni personalizzati
     ├── level-data.js         # unisce config, terreno e modifiche salvate
@@ -61,7 +62,7 @@ FamilyGame/
     ├── _headers, 404.html    # cache e pagina d'errore su Cloudflare
     ├── fonts/                # Press Start 2P e Baloo 2 (OFL)
     ├── server.js             # facoltativo: Express + SQLite
-    └── assets/               # config.json, terrain.json, levels/, sprites/, ui/
+    └── assets/               # config.json, terrain.json, levels/, sprites/, fx/, ui/
 ```
 
 ---
@@ -278,36 +279,10 @@ Ogni personaggio ha un'abilità distinta attivabile con il tasto `F` (tastiera) 
 | **Bimbo** (kid) | PLANATA | nessuno | Tieni premuto `F`, l'abilità o il salto durante la caduta per limitare la velocità verticale a 360 px/s |
 | **Teen** (teen) | SCATTO | 1.6 s | Impulso orizzontale istantaneo a 1.7× la velocità massima di corsa, dura 0.18 s |
 
-### Shockwave (Papà)
+### Effetti delle abilità
 
-```javascript
-function doShockwave(player) {
-  const radius = 380;
-  game.shockwave = { x: player.x, y: player.y - 70, age: 0, maxAge: 0.45, radius };
-  for (const enemy of game.enemies) {
-    if (Math.abs(enemy.x - player.x) < radius) {
-      enemy.stunTimer = 2.2;          // stordisce
-      const kdir = Math.sign(enemy.x - player.x) || 1;
-      enemy.vx = kdir * 1000;         // knockback
-    }
-  }
-}
-```
-
-L'onda è disegnata come cerchio espandente che svanisce:
-
-```javascript
-function drawShockwave(cameraX) {
-  const { x, y, age, maxAge, radius } = game.shockwave;
-  const progress = age / maxAge;
-  const r = radius * progress;
-  const alpha = 1 - progress;
-  ctx.strokeStyle = `rgba(50, 180, 234, ${alpha * 0.8})`;
-  ctx.lineWidth = 6 * (1 - progress * 0.6);
-  ctx.arc(x - cameraX, y, r, 0, Math.PI * 2);
-  ctx.stroke();
-}
-```
+Solo disegno, sopra le stesse regole di sempre: anello azzurro (Papà, largo quanto il raggio della spinta), fiore rosa sotto i
+piedi (Mamma), ali verdi finché plana (Bimbo), scia dorata (Teen). Vedi [Effetti](#effetti).
 
 I nemici storditi mostrano stelle ✦ rotanti sopra la testa.
 
@@ -424,7 +399,7 @@ requestAnimationFrame
         │     └── WIN             → updateWin(dt)
         └── draw()
               ├── drawBackground()
-              ├── drawWorld()   → terrain + collectibles + enemies + shockwave + party
+              ├── drawWorld()   → terrain + collectibles + effetti dietro + party + enemies + effetti davanti
               └── drawHUD()     → vite, stelle, tempo, avanzamento
 ```
 
@@ -472,6 +447,21 @@ Segue ciò che è dipinto: ponte, muretti, gradini. Se si sposta un gradino in `
 
 I fotogrammi sono ritagli di due fogli WebP descritti da `assets/sprites/atlas.json`:
 `"nome/stato": [x, y, larghezza, altezza, speculare]`.
+
+### Effetti
+
+Dodici effetti generati con OpenFX (MIT), ricolorati con i colori del gioco. Provenienza: `docs/references.md`.
+
+| Passo | Dove |
+|---|---|
+| Ricetta: preset, impostazioni, colori, fotogrammi, perno | `tools/fx/recipes.json` |
+| Esportazione dall'editor vero | `node tools/fx/export.mjs <cartella di OpenFX>` → `art/fx/` |
+| Ritaglio e foglio unico | `npm run fx` → `project/assets/fx/` |
+| Lettore: `play`, `stop`, `clear`, `update`, `draw` | `project/fx.js` |
+
+In `main.js` ce ne sono due: `fx` nel mondo (si ferma in pausa) e `hudFx` in pixel di canvas (barra, menu, coriandoli).
+Un effetto non tocca mai la fisica e non usa `Math.random`: `tests/same.mjs` confronta due versioni passo per passo.
+Con «Riduci movimento» del telefono niente scia, un solo scoppio di coriandoli, la stella della barra non balza.
 
 ### Caricamento
 
