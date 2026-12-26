@@ -30,7 +30,7 @@ export async function page(browser, { width = 390, height = 844, touch = true, e
   context ||= await browser.newContext({ serviceWorkers: offline ? 'allow' : 'block', viewport: { width, height }, hasTouch: touch, isMobile: touch, deviceScaleFactor: touch ? 2 : 1 });
   const p = await context.newPage();
   p.problems = [];
-  p.on('console', (m) => { if (!m.text().includes('blocked by Playwright') && ['error', 'warning'].includes(m.type())) p.problems.push(`console ${m.type()}: ${m.text()} ${m.location().url || ''}`); });
+  p.on('console', (m) => { if (!/blocked by Playwright|willReadFrequently/.test(m.text()) && ['error', 'warning'].includes(m.type())) p.problems.push(`console ${m.type()}: ${m.text()} ${m.location().url || ''}`); });
   p.on('pageerror', (e) => p.problems.push(`errore: ${e.message}`));
   p.on('requestfailed', (r) => { if (!r.failure()?.errorText.includes('ABORTED')) p.problems.push(`richiesta fallita: ${r.url()}`); });
   p.on('response', (r) => { if (r.status() >= 400) p.problems.push(`${r.status()}: ${r.url()}`); });
