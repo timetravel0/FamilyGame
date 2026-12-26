@@ -6,6 +6,7 @@
   "description": "Famiglia in Avventura: platform a pixel per bambini, sito statico",
   "scripts": {
     "art": "node tools/optimize-art.mjs",
+    "fx": "node tools/fx/pack.mjs",
     "build": "node tools/build.mjs",
     "dev": "node tools/serve.mjs project 3000",
     "preview": "wrangler dev",

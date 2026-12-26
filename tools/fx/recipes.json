@@ -1,0 +1,17 @@
+{
+  "stella": {
+    "preset": "Starfall",
+    "settings": {"res": 256, "count": 36, "fps": 30, "glow": 0.7, "density": 1.6, "seed": 2, "colors": ["#7a2e00", "#ff8e00", "#ffd23f", "#ffec56", "#fff4d6", "#ffffff"]},
+    "frames": [23, 35], "step": 2, "anchor": [182, 180]
+  },
+  "atterra": {
+    "preset": "Solar Flare",
+    "settings": {"res": 128, "count": 36, "fps": 30, "glow": 0, "density": 0.3, "seed": 2, "colors": ["#a98a76", "#d3b08c", "#ecd0a4", "#f6e3c2", "#fff4d6", "#fff4d6"]},
+    "frames": [16, 34], "step": 2, "anchor": [64, 64]
+  },
+  "papa": {
+    "preset": "Ground Pound",
+    "settings": {"res": 256, "count": 36, "fps": 30, "glow": 1, "density": 1.2, "seed": 1, "colors": ["#1b5f8f", "#32b4ea", "#5cc8f2", "#8fdcfa", "#dff4ff", "#ffffff"]},
+    "frames": [16, 33], "step": 2, "anchor": [128, 187]
+  }
+}

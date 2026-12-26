@@ -1,6 +1,7 @@
 import { audio } from './audio.js';
 import { SHEETS, assetUrl, drawFrame, loadFrames, loadImage, loadStrip, migrateOverrides, preload } from './assets.js';
 import { createControls } from './controls.js';
+import { FX_SHEET, createFx, loadFx } from './fx.js';
 import { createUi } from './ui.js';
 import { load } from './storage.js';
 import { checkUpdate, install, inviteSeen, offerInstall, pwa, startOffline, updateNow } from './pwa.js';
@@ -32,6 +33,13 @@ const PARALLAX = 0.25;   // il cielo scorre a un quarto del fondale
 const view = { x: 0, y: 0 };
 const toScreenX = (x) => x * ZOOM - view.x;
 const toScreenY = (y) => y * ZOOM - view.y;
+
+// Effetti (fx.js): solo disegno, mai regole. `size` è la larghezza della cella in unità del mondo:
+// 450 vale un pixel del foglio per pixel di canvas, la stessa grana dei personaggi.
+const fx = createFx();
+const FX_VIEW = { x: toScreenX, y: toScreenY, k: ZOOM };
+const PUSH_RADIUS = 380;         // Papà: fin dove arriva la spinta
+const LAND_SPEED = 1100;         // più piano di così è un gradino, non un atterraggio
 
 const palette = {
   hudLine: '#f39b19',
@@ -248,7 +256,6 @@ const game = {
   abilityCooldown: 0,
   doubleJumpUsed: false,
   dashTimer: 0,
-  shockwave: null,
   transition: null,
 };
 
@@ -761,9 +768,15 @@ function cycleActiveCharacter(direction = 1) {
   if (audio.checkpoint) audio.checkpoint();
 }
 
+// Due sbuffi bassi ai lati dei piedi: grandi atterrando, piccoli partendo.
+function puffs(x, y, k) {
+  for (const side of [-1, 1]) fx.play('atterra', { x: x + side * 62 * k, y: y - 14 * k, size: 150 * k, flip: side < 0, alpha: 0.85 });
+}
+
 function doShockwave(player) {
-  const radius = 380;
-  game.shockwave = { x: player.x, y: player.y - 70, age: 0, maxAge: 0.45, radius, color: ABILITIES.dad.color };
+  const radius = PUSH_RADIUS;
+  // Nel foglio l'anello arriva a 54 su 128: così si apre fin dove la spinta arriva davvero
+  fx.play('papa', { x: player.x, y: player.y, size: radius * 128 / 54 });
   spawnText(player.x, player.y - 340, 'SPINTA!', ABILITIES.dad.color, 0.95);
   for (const enemy of game.enemies) {
     if (enemy.defeated || enemy.section !== game.currentSection) {
@@ -875,7 +888,7 @@ function retryFromArea() {
   game.combo = 0;
   game.comboTimer = 0;
   game.particles = [];
-  game.shockwave = null;
+  fx.clear();
   game.abilityCooldown = 0;
   game.gameOverReason = '';
   placeFamilyAtSectionStart(game.currentSection);
@@ -1090,31 +1103,6 @@ function drawParty(t) {
     ctx.fill();
     ctx.restore();
   }
-}
-
-function drawShockwave() {
-  const sw = game.shockwave;
-  if (!sw) {
-    return;
-  }
-  const progress = sw.age / sw.maxAge;
-  const r = sw.radius * progress * ZOOM;
-  const x = toScreenX(sw.x);
-  const y = toScreenY(sw.y);
-  ctx.save();
-  ctx.globalAlpha = Math.max(0, 1 - progress);
-  ctx.strokeStyle = sw.color;
-  ctx.lineWidth = 10;
-  ctx.beginPath();
-  ctx.arc(x, y, r, 0, Math.PI * 2);
-  ctx.stroke();
-  ctx.lineWidth = 4;
-  ctx.strokeStyle = '#ffffff';
-  ctx.globalAlpha = Math.max(0, 0.8 - progress);
-  ctx.beginPath();
-  ctx.arc(x, y, r * 0.7, 0, Math.PI * 2);
-  ctx.stroke();
-  ctx.restore();
 }
 
 function drawCollectible(item, t) {
@@ -1671,9 +1659,10 @@ function drawWorld(t) {
   paintArea(getCurrentLevelDefinition(), game.currentSection, view.x / VIEW_SCALE, VIEW_SCALE, GROUND_Y);
 
   drawCollectibleLayer(t);
+  fx.draw(ctx, 'back', FX_VIEW);
   drawParty(t);
   drawEnemies();
-  drawShockwave();
+  fx.draw(ctx, 'front', FX_VIEW);
   drawParticles();
 }
 
@@ -1682,6 +1671,7 @@ function updateGame(dt) {
     game.transition.progress += dt / game.transition.duration;
     if (game.transition.progress >= 1) game.transition = null;
     updateParticles(dt);
+    fx.update(dt);
     return;
   }
 
@@ -1703,10 +1693,6 @@ function updateGame(dt) {
   game.abilityCooldown = Math.max(0, game.abilityCooldown - dt);
   game.messageTimer = Math.max(0, game.messageTimer - dt);
   if (game.dashTimer > 0) game.dashTimer = Math.max(0, game.dashTimer - dt);
-  if (game.shockwave) {
-    game.shockwave.age += dt;
-    if (game.shockwave.age >= game.shockwave.maxAge) game.shockwave = null;
-  }
   if (game.comboTimer > 0) {
     game.comboTimer = Math.max(0, game.comboTimer - dt);
   } else {
@@ -1714,6 +1700,7 @@ function updateGame(dt) {
   }
   game.comboPulse = Math.max(0, game.comboPulse - dt);
   updateParticles(dt);
+  fx.update(dt);
 
   if (game.timer <= 0 && !game.completed) {
     game.gameOverReason = 'timer';
@@ -1842,6 +1829,7 @@ function updateGame(dt) {
       }
       member.y += member.vy * dt;
       if (member.y >= surfaceY + (member.groundOffset || 0)) {
+        if (member === player && !member.grounded && member.vy > LAND_SPEED) puffs(member.x, surfaceY, 1);
         member.y = surfaceY + (member.groundOffset || 0);
         member.vy = 0;
         member.grounded = true;
@@ -1901,6 +1889,7 @@ function updateGame(dt) {
     const playerPickup = { x: player.x, y: player.y - pickupOffset };
     if (dist2(item, playerPickup) < pickupRadius ** 2) {
       item.taken = true;
+      fx.play('stella', { x: item.x, y: item.y, size: 450 });
       game.gemsCollected += 1;          // ← conta stelle fisiche
       game.comboTimer = game.comboWindow;
       game.combo += 1;
@@ -2182,12 +2171,12 @@ async function start() {
     const fonts = loadFonts();
     applyConfig(configData);
     const custom = migrateOverrides(spriteEdits);
-    const paths = [LOGO, ...SHEETS, ...levelDefinitions.flatMap((level) => [
+    const paths = [LOGO, FX_SHEET, ...SHEETS, ...levelDefinitions.flatMap((level) => [
       ...level.farPaths, ...level.stripPaths.filter((_, i) => !custom[`${level.id}/${i + 1}`])])];
     await preload(paths, (k) => show(k * 0.97, `Carico il gioco: ${Math.round(k * 100)}%`));
     show(0.98, 'Quasi pronti');
     [logoImage] = await Promise.all([
-      loadImage(LOGO), loadCast(FAMILY, sprites), loadCast(ENEMIES, enemySprites), fonts,
+      loadImage(LOGO), loadCast(FAMILY, sprites), loadCast(ENEMIES, enemySprites), fonts, loadFx().then(fx.use),
       ...levelDefinitions.flatMap((level, index) => level.stripPaths.map((_, section) => loadLevelStrip(index, section)))
     ]);
   } catch (error) {

@@ -34,3 +34,22 @@ Gli effetti stanno sopra quei fondali, che qui non cambiano di un byte.
 | Lavoro per fotogramma, orizzontale: corsa / tutto insieme | 16,7 / 17,0 ms |
 
 Il lavoro per fotogramma (`tests/frames.mjs`) è misurato senza scheda grafica: vale solo per confrontare due versioni.
+
+## M1: prova di stile, tre effetti prima degli altri
+
+Stella presa, polvere d'atterraggio, SPINTA di Papà. Stessi istanti, nel gioco, a misura vera.
+
+![Tre strade](fx-m1-prova.webp)
+
+| Riga | Strada | Giudizio |
+|---|---|---|
+| 1 | OpenFX così com'è: colori originali, 64 px ingranditi, pixel netti | **stona.** La polvere sembra un'esplosione, i quadrettoni sono quattro volte la grana dei personaggi |
+| 2 | Colori del gioco, stessi 64 px | i colori vanno, la grana no: si vede soprattutto nella SPINTA |
+| 3 | Colori del gioco, 256 px, circa un pixel per pixel, disegno morbido | **scelta.** La grana è quella dei personaggi (1,08 pixel di canvas) |
+
+I fondali sono dipinti, ma i personaggi e le stelle sono già pixel art: per questo OpenFX può starci, se la grana coincide.
+La SPINTA è ingrandita circa due volte per coprire il suo raggio: essendo luce, regge.
+
+Scartati lungo la strada: **Ground Pound** come polvere (sembrava un anello magico; ora fa la SPINTA) e i primi
+fotogrammi di **Starfall** per la stella (si vedeva una meteora).
+**Pannelli e schermate di OpenFX: no.** Hanno cornici d'ottone e un carattere loro, il gioco ha pannelli piatti e Baloo 2.
