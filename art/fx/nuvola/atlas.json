@@ -1,0 +1,320 @@
+{
+  "name": "solar-flare",
+  "settings": {
+    "tone": "color",
+    "scale": 1,
+    "timing": 1,
+    "fps": 30,
+    "res": 192,
+    "count": 36,
+    "seed": 5,
+    "glow": 0.3,
+    "density": 1,
+    "colors": [
+      "#8d7bc0",
+      "#b9a8ea",
+      "#dcd0ff",
+      "#f3edff",
+      "#fff4d6",
+      "#ffffff"
+    ],
+    "flip": false,
+    "palette": 134
+  },
+  "loop": false,
+  "pivot": {
+    "x": 96,
+    "y": 96
+  },
+  "image": "sheet.png",
+  "frames": [
+    {
+      "filename": "sheet.png",
+      "x": 0,
+      "y": 0,
+      "w": 192,
+      "h": 192,
+      "duration": 33.333333333333336
+    },
+    {
+      "filename": "sheet.png",
+      "x": 192,
+      "y": 0,
+      "w": 192,
+      "h": 192,
+      "duration": 33.333333333333336
+    },
+    {
+      "filename": "sheet.png",
+      "x": 384,
+      "y": 0,
+      "w": 192,
+      "h": 192,
+      "duration": 33.333333333333336
+    },
+    {
+      "filename": "sheet.png",
+      "x": 576,
+      "y": 0,
+      "w": 192,
+      "h": 192,
+      "duration": 33.333333333333336
+    },
+    {
+      "filename": "sheet.png",
+      "x": 768,
+      "y": 0,
+      "w": 192,
+      "h": 192,
+      "duration": 33.333333333333336
+    },
+    {
+      "filename": "sheet.png",
+      "x": 960,
+      "y": 0,
+      "w": 192,
+      "h": 192,
+      "duration": 33.333333333333336
+    },
+    {
+      "filename": "sheet.png",
+      "x": 0,
+      "y": 192,
+      "w": 192,
+      "h": 192,
+      "duration": 33.333333333333336
+    },
+    {
+      "filename": "sheet.png",
+      "x": 192,
+      "y": 192,
+      "w": 192,
+      "h": 192,
+      "duration": 33.333333333333336
+    },
+    {
+      "filename": "sheet.png",
+      "x": 384,
+      "y": 192,
+      "w": 192,
+      "h": 192,
+      "duration": 33.333333333333336
+    },
+    {
+      "filename": "sheet.png",
+      "x": 576,
+      "y": 192,
+      "w": 192,
+      "h": 192,
+      "duration": 33.333333333333336
+    },
+    {
+      "filename": "sheet.png",
+      "x": 768,
+      "y": 192,
+      "w": 192,
+      "h": 192,
+      "duration": 33.333333333333336
+    },
+    {
+      "filename": "sheet.png",
+      "x": 960,
+      "y": 192,
+      "w": 192,
+      "h": 192,
+      "duration": 33.333333333333336
+    },
+    {
+      "filename": "sheet.png",
+      "x": 0,
+      "y": 384,
+      "w": 192,
+      "h": 192,
+      "duration": 33.333333333333336
+    },
+    {
+      "filename": "sheet.png",
+      "x": 192,
+      "y": 384,
+      "w": 192,
+      "h": 192,
+      "duration": 33.333333333333336
+    },
+    {
+      "filename": "sheet.png",
+      "x": 384,
+      "y": 384,
+      "w": 192,
+      "h": 192,
+      "duration": 33.333333333333336
+    },
+    {
+      "filename": "sheet.png",
+      "x": 576,
+      "y": 384,
+      "w": 192,
+      "h": 192,
+      "duration": 33.333333333333336
+    },
+    {
+      "filename": "sheet.png",
+      "x": 768,
+      "y": 384,
+      "w": 192,
+      "h": 192,
+      "duration": 33.333333333333336
+    },
+    {
+      "filename": "sheet.png",
+      "x": 960,
+      "y": 384,
+      "w": 192,
+      "h": 192,
+      "duration": 33.333333333333336
+    },
+    {
+      "filename": "sheet.png",
+      "x": 0,
+      "y": 576,
+      "w": 192,
+      "h": 192,
+      "duration": 33.333333333333336
+    },
+    {
+      "filename": "sheet.png",
+      "x": 192,
+      "y": 576,
+      "w": 192,
+      "h": 192,
+      "duration": 33.333333333333336
+    },
+    {
+      "filename": "sheet.png",
+      "x": 384,
+      "y": 576,
+      "w": 192,
+      "h": 192,
+      "duration": 33.333333333333336
+    },
+    {
+      "filename": "sheet.png",
+      "x": 576,
+      "y": 576,
+      "w": 192,
+      "h": 192,
+      "duration": 33.333333333333336
+    },
+    {
+      "filename": "sheet.png",
+      "x": 768,
+      "y": 576,
+      "w": 192,
+      "h": 192,
+      "duration": 33.333333333333336
+    },
+    {
+      "filename": "sheet.png",
+      "x": 960,
+      "y": 576,
+      "w": 192,
+      "h": 192,
+      "duration": 33.333333333333336
+    },
+    {
+      "filename": "sheet.png",
+      "x": 0,
+      "y": 768,
+      "w": 192,
+      "h": 192,
+      "duration": 33.333333333333336
+    },
+    {
+      "filename": "sheet.png",
+      "x": 192,
+      "y": 768,
+      "w": 192,
+      "h": 192,
+      "duration": 33.333333333333336
+    },
+    {
+      "filename": "sheet.png",
+      "x": 384,
+      "y": 768,
+      "w": 192,
+      "h": 192,
+      "duration": 33.333333333333336
+    },
+    {
+      "filename": "sheet.png",
+      "x": 576,
+      "y": 768,
+      "w": 192,
+      "h": 192,
+      "duration": 33.333333333333336
+    },
+    {
+      "filename": "sheet.png",
+      "x": 768,
+      "y": 768,
+      "w": 192,
+      "h": 192,
+      "duration": 33.333333333333336
+    },
+    {
+      "filename": "sheet.png",
+      "x": 960,
+      "y": 768,
+      "w": 192,
+      "h": 192,
+      "duration": 33.333333333333336
+    },
+    {
+      "filename": "sheet.png",
+      "x": 0,
+      "y": 960,
+      "w": 192,
+      "h": 192,
+      "duration": 33.333333333333336
+    },
+    {
+      "filename": "sheet.png",
+      "x": 192,
+      "y": 960,
+      "w": 192,
+      "h": 192,
+      "duration": 33.333333333333336
+    },
+    {
+      "filename": "sheet.png",
+      "x": 384,
+      "y": 960,
+      "w": 192,
+      "h": 192,
+      "duration": 33.333333333333336
+    },
+    {
+      "filename": "sheet.png",
+      "x": 576,
+      "y": 960,
+      "w": 192,
+      "h": 192,
+      "duration": 33.333333333333336
+    },
+    {
+      "filename": "sheet.png",
+      "x": 768,
+      "y": 960,
+      "w": 192,
+      "h": 192,
+      "duration": 33.333333333333336
+    },
+    {
+      "filename": "sheet.png",
+      "x": 960,
+      "y": 960,
+      "w": 192,
+      "h": 192,
+      "duration": 33.333333333333336
+    }
+  ]
+}

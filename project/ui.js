@@ -20,7 +20,7 @@ const ICONS = {
 };
 
 export function createUi(ctx) {
-  const ui = { audit: null, buttons: [] };
+  const ui = { audit: null, buttons: [], pressed: null };   // `pressed`: dov'è il dito, finché resta giù
   // `ui.within` sposta e scala un intero pannello: le stesse coordinate valgono in verticale e in orizzontale
   let at = { x: 0, y: 0, s: 1 };
   const move = (box) => ({ ...box, x: at.x + box.x * at.s, y: at.y + box.y * at.s, w: box.w * at.s, h: box.h * at.s });
@@ -109,8 +109,11 @@ export function createUi(ctx) {
 
   ui.button = (label, box, action, { fill: face = '#168f35', edge = '#0b531f', size = 46, color = '#ffffff' } = {}) => {
     ui.rect(box.x, box.y, box.w, box.h, edge);
-    ui.rect(box.x + 8, box.y + 8, box.w - 16, box.h - 22, face);
-    ui.text(label, { x: box.x + 20, y: box.y + 6, w: box.w - 40, h: box.h - 18 }, { size, color, align: 'center' });
+    const b = move(box);
+    const p = ui.pressed;
+    const down = p && p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.y + b.h ? 6 : 0;
+    ui.rect(box.x + 8, box.y + 8 + down, box.w - 16, box.h - 22, face);
+    ui.text(label, { x: box.x + 20, y: box.y + 6 + down, w: box.w - 40, h: box.h - 18 }, { size, color, align: 'center' });
     ui.zone(box, action);
   };
 

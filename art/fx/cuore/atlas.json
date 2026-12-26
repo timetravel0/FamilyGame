@@ -1,0 +1,334 @@
+{
+  "name": "heart-break",
+  "settings": {
+    "theme": "Gilded Navy",
+    "materials": [
+      "#080f27",
+      "#162442",
+      "#283a5d",
+      "#7285ac",
+      "#dfa264",
+      "#ffe4a5",
+      "#e1efff",
+      "#f25968",
+      "#53bcff",
+      "#56dc9f",
+      "#ce95ff"
+    ],
+    "tone": "color",
+    "scale": 1,
+    "timing": 1,
+    "fps": 30,
+    "res": 128,
+    "count": 36,
+    "seed": 1,
+    "glow": 0.5,
+    "density": 1,
+    "colors": [
+      "#240f2c",
+      "#7a1f3d",
+      "#c42a55",
+      "#ef4874",
+      "#ff9db1",
+      "#fff4d6"
+    ],
+    "flip": false,
+    "palette": 134
+  },
+  "loop": false,
+  "pivot": {
+    "x": 64,
+    "y": 64
+  },
+  "image": "sheet.png",
+  "frames": [
+    {
+      "filename": "sheet.png",
+      "x": 0,
+      "y": 0,
+      "w": 128,
+      "h": 128,
+      "duration": 33.333333333333336
+    },
+    {
+      "filename": "sheet.png",
+      "x": 128,
+      "y": 0,
+      "w": 128,
+      "h": 128,
+      "duration": 33.333333333333336
+    },
+    {
+      "filename": "sheet.png",
+      "x": 256,
+      "y": 0,
+      "w": 128,
+      "h": 128,
+      "duration": 33.333333333333336
+    },
+    {
+      "filename": "sheet.png",
+      "x": 384,
+      "y": 0,
+      "w": 128,
+      "h": 128,
+      "duration": 33.333333333333336
+    },
+    {
+      "filename": "sheet.png",
+      "x": 512,
+      "y": 0,
+      "w": 128,
+      "h": 128,
+      "duration": 33.333333333333336
+    },
+    {
+      "filename": "sheet.png",
+      "x": 640,
+      "y": 0,
+      "w": 128,
+      "h": 128,
+      "duration": 33.333333333333336
+    },
+    {
+      "filename": "sheet.png",
+      "x": 0,
+      "y": 128,
+      "w": 128,
+      "h": 128,
+      "duration": 33.333333333333336
+    },
+    {
+      "filename": "sheet.png",
+      "x": 128,
+      "y": 128,
+      "w": 128,
+      "h": 128,
+      "duration": 33.333333333333336
+    },
+    {
+      "filename": "sheet.png",
+      "x": 256,
+      "y": 128,
+      "w": 128,
+      "h": 128,
+      "duration": 33.333333333333336
+    },
+    {
+      "filename": "sheet.png",
+      "x": 384,
+      "y": 128,
+      "w": 128,
+      "h": 128,
+      "duration": 33.333333333333336
+    },
+    {
+      "filename": "sheet.png",
+      "x": 512,
+      "y": 128,
+      "w": 128,
+      "h": 128,
+      "duration": 33.333333333333336
+    },
+    {
+      "filename": "sheet.png",
+      "x": 640,
+      "y": 128,
+      "w": 128,
+      "h": 128,
+      "duration": 33.333333333333336
+    },
+    {
+      "filename": "sheet.png",
+      "x": 0,
+      "y": 256,
+      "w": 128,
+      "h": 128,
+      "duration": 33.333333333333336
+    },
+    {
+      "filename": "sheet.png",
+      "x": 128,
+      "y": 256,
+      "w": 128,
+      "h": 128,
+      "duration": 33.333333333333336
+    },
+    {
+      "filename": "sheet.png",
+      "x": 256,
+      "y": 256,
+      "w": 128,
+      "h": 128,
+      "duration": 33.333333333333336
+    },
+    {
+      "filename": "sheet.png",
+      "x": 384,
+      "y": 256,
+      "w": 128,
+      "h": 128,
+      "duration": 33.333333333333336
+    },
+    {
+      "filename": "sheet.png",
+      "x": 512,
+      "y": 256,
+      "w": 128,
+      "h": 128,
+      "duration": 33.333333333333336
+    },
+    {
+      "filename": "sheet.png",
+      "x": 640,
+      "y": 256,
+      "w": 128,
+      "h": 128,
+      "duration": 33.333333333333336
+    },
+    {
+      "filename": "sheet.png",
+      "x": 0,
+      "y": 384,
+      "w": 128,
+      "h": 128,
+      "duration": 33.333333333333336
+    },
+    {
+      "filename": "sheet.png",
+      "x": 128,
+      "y": 384,
+      "w": 128,
+      "h": 128,
+      "duration": 33.333333333333336
+    },
+    {
+      "filename": "sheet.png",
+      "x": 256,
+      "y": 384,
+      "w": 128,
+      "h": 128,
+      "duration": 33.333333333333336
+    },
+    {
+      "filename": "sheet.png",
+      "x": 384,
+      "y": 384,
+      "w": 128,
+      "h": 128,
+      "duration": 33.333333333333336
+    },
+    {
+      "filename": "sheet.png",
+      "x": 512,
+      "y": 384,
+      "w": 128,
+      "h": 128,
+      "duration": 33.333333333333336
+    },
+    {
+      "filename": "sheet.png",
+      "x": 640,
+      "y": 384,
+      "w": 128,
+      "h": 128,
+      "duration": 33.333333333333336
+    },
+    {
+      "filename": "sheet.png",
+      "x": 0,
+      "y": 512,
+      "w": 128,
+      "h": 128,
+      "duration": 33.333333333333336
+    },
+    {
+      "filename": "sheet.png",
+      "x": 128,
+      "y": 512,
+      "w": 128,
+      "h": 128,
+      "duration": 33.333333333333336
+    },
+    {
+      "filename": "sheet.png",
+      "x": 256,
+      "y": 512,
+      "w": 128,
+      "h": 128,
+      "duration": 33.333333333333336
+    },
+    {
+      "filename": "sheet.png",
+      "x": 384,
+      "y": 512,
+      "w": 128,
+      "h": 128,
+      "duration": 33.333333333333336
+    },
+    {
+      "filename": "sheet.png",
+      "x": 512,
+      "y": 512,
+      "w": 128,
+      "h": 128,
+      "duration": 33.333333333333336
+    },
+    {
+      "filename": "sheet.png",
+      "x": 640,
+      "y": 512,
+      "w": 128,
+      "h": 128,
+      "duration": 33.333333333333336
+    },
+    {
+      "filename": "sheet.png",
+      "x": 0,
+      "y": 640,
+      "w": 128,
+      "h": 128,
+      "duration": 33.333333333333336
+    },
+    {
+      "filename": "sheet.png",
+      "x": 128,
+      "y": 640,
+      "w": 128,
+      "h": 128,
+      "duration": 33.333333333333336
+    },
+    {
+      "filename": "sheet.png",
+      "x": 256,
+      "y": 640,
+      "w": 128,
+      "h": 128,
+      "duration": 33.333333333333336
+    },
+    {
+      "filename": "sheet.png",
+      "x": 384,
+      "y": 640,
+      "w": 128,
+      "h": 128,
+      "duration": 33.333333333333336
+    },
+    {
+      "filename": "sheet.png",
+      "x": 512,
+      "y": 640,
+      "w": 128,
+      "h": 128,
+      "duration": 33.333333333333336
+    },
+    {
+      "filename": "sheet.png",
+      "x": 640,
+      "y": 640,
+      "w": 128,
+      "h": 128,
+      "duration": 33.333333333333336
+    }
+  ]
+}

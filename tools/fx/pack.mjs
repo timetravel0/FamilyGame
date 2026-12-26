@@ -14,7 +14,7 @@ const WIDTH = 1024;
 
 const effects = {};
 const cuts = [];
-for (const [name, { frames: [from, to], step = 1, anchor, colours = 16 }] of Object.entries(recipes)) {
+for (const [name, { frames: [from, to], step = 1, anchor, crop, pingpong, colours = 16 }] of Object.entries(recipes)) {
   const atlas = JSON.parse(fs.readFileSync(path.join(root, 'art/fx', name, 'atlas.json'), 'utf8'));
   // Pochi colori, come nella pixel art: pesa un quinto e i bordi restano quelli
   const few = await sharp(path.join(root, 'art/fx', name, 'sheet.png')).png({ palette: true, colours, dither: 0 }).toBuffer();
@@ -23,7 +23,8 @@ for (const [name, { frames: [from, to], step = 1, anchor, colours = 16 }] of Obj
   for (let i = from; i <= to; i += step) {
     const f = atlas.frames[i];
     let [left, top, right, bottom] = [f.w, f.h, -1, -1];
-    for (let y = 0; y < f.h; y++) for (let x = 0; x < f.w; x++) {
+    const [cx, cy, cw, ch] = crop || [0, 0, f.w, f.h];
+    for (let y = cy; y < cy + ch; y++) for (let x = cx; x < cx + cw; x++) {
       if (data[((f.y + y) * info.width + f.x + x) * 4 + 3] <= FAINT) continue;
       left = Math.min(left, x); right = Math.max(right, x); top = Math.min(top, y); bottom = Math.max(bottom, y);
     }
@@ -35,8 +36,9 @@ for (const [name, { frames: [from, to], step = 1, anchor, colours = 16 }] of Obj
       cuts.push({ frame, pixels });
     }
   }
+  if (pingpong) list.push(...list.slice(1, -1).reverse());   // stessi riquadri: avanti e indietro
   const [px, py] = anchor || [atlas.pivot.x, atlas.pivot.y];
-  effects[name] = { loop: atlas.loop, cell: atlas.frames[0].w, pivot: { x: px, y: py }, frames: list };
+  effects[name] = { loop: atlas.loop || Boolean(pingpong), cell: atlas.frames[0].w, pivot: { x: px, y: py }, frames: list };
 }
 
 // A scaffali, dal più alto al più basso; due pixel di vuoto perché lo smoothing non peschi dal vicino

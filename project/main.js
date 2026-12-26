@@ -37,9 +37,15 @@ const toScreenY = (y) => y * ZOOM - view.y;
 // Effetti (fx.js): solo disegno, mai regole. `size` è la larghezza della cella in unità del mondo:
 // 450 vale un pixel del foglio per pixel di canvas, la stessa grana dei personaggi.
 const fx = createFx();
+const hudFx = createFx();        // sopra la barra e i menu, in pixel di canvas: non si ferma con la partita
+const spots = { star: { x: 0, y: 0 }, hearts: [], pop: 0 };   // dove la barra ha disegnato stella e cuori
+const quiet = window.matchMedia?.('(prefers-reduced-motion: reduce)') || { matches: false };
 const FX_VIEW = { x: toScreenX, y: toScreenY, k: ZOOM };
 const PUSH_RADIUS = 380;         // Papà: fin dove arriva la spinta
 const LAND_SPEED = 1100;         // più piano di così è un gradino, non un atterraggio
+const SPRINT_SPEED = 1300;       // da qui la corsa lascia la scia, una volta per scatto
+let sprinting = false;
+let wings = null;
 
 const palette = {
   hudLine: '#f39b19',
@@ -773,6 +779,28 @@ function puffs(x, y, k) {
   for (const side of [-1, 1]) fx.play('atterra', { x: x + side * 62 * k, y: y - 14 * k, size: 150 * k, flip: side < 0, alpha: 0.85 });
 }
 
+// Planata del Bimbo: le ali restano finché plana.
+function setWings(on, player) {
+  if (on && !fx.live.includes(wings)) wings = fx.play('bimbo', { follow: player, y: -118, size: 470, layer: 'back' });
+  if (!on && wings) { fx.stop(wings); wings = null; }
+}
+
+// La lanterna si accende dove si riparte: inizio di un'area, o ultimo punto sicuro dopo una caduta.
+function lightLantern() {
+  const x = game.family[0].x + 175;
+  fx.play('lanterna', { x, y: getTerrainYAt(x), size: 330, layer: 'back' });
+}
+
+// Coriandoli ai lati, dietro ai pannelli: mai a tutto schermo, uno per volta.
+function celebrate(bursts) {
+  for (let i = 0; i < (quiet.matches ? 1 : bursts); i++) {
+    // In verticale il riepilogo prende quasi tutta la larghezza: si resta sui bordi
+    const side = game.screen === GAME_SCREENS.WIN && !wide ? 0.05 : 0.1 + (i % 3) * 0.09;
+    const y = HUD_TOP + 150 + ((i * 197) % 5) * (HEIGHT - HUD_TOP) * 0.1;
+    hudFx.play('festa', { x: WIDTH * (i % 2 ? 1 - side : side), y, size: 620, layer: 'festa', delay: 0.15 + i * 0.28 });
+  }
+}
+
 function doShockwave(player) {
   const radius = PUSH_RADIUS;
   // Nel foglio l'anello arriva a 54 su 128: così si apre fin dove la spinta arriva davvero
@@ -815,6 +843,8 @@ function triggerAbility() {
     const dir = player.facing || 1;
     player.vx = dir * PLAYER_RUN_MAX_SPEED * DASH_SPEED_MULT;
     game.dashTimer = DASH_DURATION;
+    fx.play('teen', { x: player.x, y: player.y, size: 690, flip: dir < 0, speed: 1.4 });
+    sprinting = true;
     game.abilityCooldown = ABILITIES.teen.cooldown;
     spawnText(player.x, player.y - 340, 'SCATTO!', ABILITIES.teen.color, 0.9);
     if (audio.jump) audio.jump();
@@ -823,6 +853,7 @@ function triggerAbility() {
     if (!player.grounded && !game.doubleJumpUsed) {
       player.vy = -JUMP_VELOCITY * 0.92;
       game.doubleJumpUsed = true;
+      fx.play('mamma', { x: player.x, y: player.y + 30, size: 360, layer: 'back' });
       for (const m of game.family) {
         if (m !== player && !m.grounded) m.vy = -JUMP_VELOCITY * 0.85;
       }
@@ -871,6 +902,7 @@ function respawnFamilyAtCheckpoint() {
   game.enemyHitCooldown = INVULNERABLE_SECONDS;
   game.lastCheckpointSoundX = game.checkpointX;
   showMessage('Riprova con un salto');
+  lightLantern();
 }
 
 // Un punto è sicuro se davanti c'è terreno per la rincorsa e dietro non c'è il vuoto.
@@ -896,11 +928,14 @@ function retryFromArea() {
   game.enemyHitCooldown = INVULNERABLE_SECONDS;
   setGameScreen(GAME_SCREENS.PLAYING);
   showMessage(`Riparti dall'area ${game.currentSection + 1}`);
+  lightLantern();
 }
 
 function loseLife(player) {
   game.lives -= 1;
   spawnText(player.x, player.y - 320, 'OOPS!', palette.heart);
+  if (player.y <= FALL_RESET_Y) fx.play('colpito', { x: player.x, y: player.y - 150, size: 620 });
+  hudFx.play('cuore', { follow: heartSpot(game.lives), size: 269 });
   audio.fall();
   if (game.lives > 0) return false;
   game.gameOverReason = 'lives';
@@ -931,6 +966,7 @@ function dissolveFromHere() {
   lastView.width = WIDTH;
   lastView.height = HEIGHT - HUD_TOP;
   lastView.getContext('2d').drawImage(canvas, 0, -HUD_TOP);
+  fx.clear();
   game.transition = { progress: 0, duration: 0.5 };
 }
 
@@ -942,7 +978,10 @@ function advanceToNextLevel() {
   }
   dissolveFromHere();
   loadLevelState(game.currentLevelIndex + 1);
+  for (let i = game.lives; i < START_LIVES; i++) hudFx.play('stella', { follow: heartSpot(i), size: 200, delay: 0.5 + i * 0.12 });
   game.lives = Math.max(game.lives, START_LIVES); // livello nuovo, cuori pieni
+  lightLantern();
+  celebrate(6);
   spawnText(game.cameraX + VIEW_WIDTH / 2, 720, 'NUOVO LIVELLO!', palette.energy, 1.1);
 }
 
@@ -960,6 +999,7 @@ function setGameScreen(newScreen) {
     case GAME_SCREENS.WIN:
       game.winBonus = Math.round(game.timer) * game.winBonusMultiplier;
       audio.win();
+      celebrate(12);
       break;
     case GAME_SCREENS.CHARACTER_SELECT:
       game.score = 0;
@@ -995,7 +1035,9 @@ function resetGame() {
   game.abilityCooldown = 0;
   game.doubleJumpUsed = false;
   game.dashTimer = 0;
-  game.shockwave = null;
+  fx.clear();
+  hudFx.clear();
+  sprinting = false;
   controls.ability = false;
   game.completed = false;
   game.lives = START_LIVES;
@@ -1157,7 +1199,7 @@ function drawTallHud() {
 
   const stars = getLevelStars();
   const all = stars.taken >= stars.total;
-  ui.icon('star', 356, 24, 54);
+  drawStarCount(356, 24);
   ui.text(`${stars.taken}/${stars.total}`, { x: 424, y: 14, w: 176, h: 74 }, { size: 58, color: '#ffe66d' });
   ui.text(all ? 'TUTTE!' : 'STELLE', { x: 350, y: 96, w: 230, h: 56 }, { size: 42, color: all ? '#8dff8f' : '#ffffff' });
 
@@ -1179,7 +1221,7 @@ function drawWideHud() {
   ui.text(`LIVELLO ${game.currentLevelIndex + 1}`, { x: left + 14, y: top + 2, w: 230, h: 46 }, { size: 40, color: '#bfe7ff' });
   ui.text(`AREA ${game.currentSection + 1} DI ${LEVEL_SEGMENTS.length}`, { x: left + 14, y: top + 42, w: 230, h: 40 }, { size: 34, color: '#fff7b8' });
   const stars = getLevelStars();
-  ui.icon('star', left + 262, top + 18, 54);
+  drawStarCount(left + 262, top + 18);
   ui.text(`${stars.taken}/${stars.total}`, { x: left + 330, y: top + 8, w: 160, h: 74 }, { size: 56, color: stars.taken >= stars.total ? '#8dff8f' : '#ffe66d' });
   drawBar(left, top + 84, 500, 14, progressRatio(), '#ffbf38', '#3f3142');
 
@@ -1195,9 +1237,19 @@ function drawWideHud() {
   return top + 112;
 }
 
+const heartSpot = (i) => (spots.hearts[i] ||= { x: 0, y: 0 });
+
+// La stella della barra: un piccolo balzo quando se ne prende una
+function drawStarCount(x, y) {
+  const size = 54 + (quiet.matches ? 0 : Math.ceil(spots.pop * 4) * 9);
+  Object.assign(spots.star, { x: x + 27, y: y + 27 });
+  ui.icon('star', x + 27 - size / 2, y + 27 - size / 2, size);
+}
+
 function drawHearts(x, y, w) {
   const total = Math.max(game.lives, START_LIVES);
   const slot = Math.min(56, w / total);
+  for (let i = 0; i < total; i++) Object.assign(heartSpot(i), { x: x + i * slot + 21, y: y + 18 });
   for (let i = 0; i < total; i++) ui.icon('heart', x + i * slot, y, slot * 0.72, i < game.lives ? undefined : '#33283f');
 }
 
@@ -1431,6 +1483,7 @@ function spawnText(x, y, text, color = palette.gold1, scale = 0.7) {
 }
 
 function spawnDeathParticles(x, y) {
+  fx.play('nuvola', { x, y: y - 110, size: 400 });
   const colors = ['#ffe66d', '#ff5b78', '#ffffff', '#67d96b', '#bfe7ff', '#ffb43d'];
   for (let i = 0; i < 14; i++) {
     const angle = (i / 14) * Math.PI * 2 + Math.random() * 0.4;
@@ -1748,6 +1801,12 @@ function updateGame(dt) {
 
   updateCamera();
 
+  const speed = Math.abs(player.vx);
+  if (!sprinting && speed > SPRINT_SPEED && player.grounded) {
+    sprinting = true;
+    if (!quiet.matches) fx.play('scia', { x: player.x, y: player.y, size: 620, flip: player.vx < 0, alpha: 0.8 });
+  } else if (sprinting && speed < SPRINT_SPEED * 0.7) sprinting = false;
+
   const playerSurfaceY = getTerrainSurfaceAt(player.x, game.currentSection);
   if (groundedBeforeMove && playerSurfaceY === null && player.vy >= 0) {
     player.coyoteTimer = COYOTE_TIME;
@@ -1762,6 +1821,7 @@ function updateGame(dt) {
         member.vx += inputX * JUMP_FORWARD_BOOST;
       }
     }
+    puffs(player.x, player.y, 0.62);
     game.jumpLock = true;
     game.jumpBuffer = 0;
     audio.jump();
@@ -1790,6 +1850,7 @@ function updateGame(dt) {
       const last = game.currentSection === LEVEL_SEGMENTS.length - 1;
       showMessage(last ? 'Ultima area: arriva in fondo' : `Area ${game.currentSection + 1} di ${LEVEL_SEGMENTS.length}`);
       spawnText(game.cameraX + VIEW_WIDTH / 2, 720, 'AVANTI!', palette.energy, 1.2);
+      lightLantern();
       return;
     }
     advanceToNextLevel();
@@ -1799,6 +1860,7 @@ function updateGame(dt) {
   // Planata del Bimbo: tieni premuto abilità mentre cadi per limitare la velocità di discesa
   const jumpHeld = controls.jump || controls.up;
   const gliding = getActiveKey() === 'kid' && (controls.ability || jumpHeld) && !player.grounded && player.vy > 0;
+  setWings(gliding, player);
 
   const effectiveGravity = (member) => {
     let g = GRAVITY;
@@ -1890,6 +1952,8 @@ function updateGame(dt) {
     if (dist2(item, playerPickup) < pickupRadius ** 2) {
       item.taken = true;
       fx.play('stella', { x: item.x, y: item.y, size: 450 });
+      hudFx.play('stella', { follow: spots.star, size: 230 });
+      spots.pop = 0.25;
       game.gemsCollected += 1;          // ← conta stelle fisiche
       game.comboTimer = game.comboWindow;
       game.combo += 1;
@@ -1971,6 +2035,7 @@ function drawGameOverOverlay() {
 
 function drawWinOverlay() {
   drawOverlay(game.overlayAlpha, '#001208');
+  hudFx.draw(ctx, 'festa');
   sheet(950, () => {
     ui.panel(110, 0, 860, 780, palette.energy);
     ui.text('MISSIONE', { x: 140, y: 26, w: 800, h: 90 }, { size: 60, color: palette.gold1, align: 'center', font: 'pixel' });
@@ -2011,6 +2076,7 @@ function renderScene(t) {
         ctx.drawImage(lastView, 0, HUD_TOP);
         ctx.globalAlpha = 1;
       }
+      hudFx.draw(ctx, 'festa');
       drawSparkles(t);
       drawHUD();
       break;
@@ -2034,12 +2100,15 @@ function renderScene(t) {
       drawWinOverlay();
       break;
   }
+  hudFx.draw(ctx, 'front');
 }
 
 function render(t) {
   const dt = lastTime ? Math.min(0.033, (t - lastTime) / 1000) : 0;
   lastTime = t;
   updateGame(dt);
+  hudFx.update(dt);
+  spots.pop = Math.max(0, spots.pop - dt);
   if (game.screen === GAME_SCREENS.PLAYING) syncAbilityButton();
   renderScene(t);
   requestAnimationFrame(render);
@@ -2123,11 +2192,14 @@ window.addEventListener('blur', releaseControls);
 document.addEventListener('visibilitychange', () => { if (document.hidden) pauseIfPlaying(); });
 
 let canvasTouch = null;
+for (const end of ['pointerup', 'pointercancel']) window.addEventListener(end, () => { ui.pressed = null; });
 
 canvas.addEventListener('pointerdown', (event) => {
   event.preventDefault();
   if (audio.init) audio.init();
   canvasTouch = { id: event.pointerId, x: event.clientX, screen: game.screen };
+  const rect = canvas.getBoundingClientRect();
+  ui.pressed = { x: (event.clientX - rect.left) * (WIDTH / rect.width), y: (event.clientY - rect.top) * (HEIGHT / rect.height) };
 });
 
 // Un solo percorso per tutte le schermate: scorri per cambiare eroe, tocca per premere
@@ -2143,7 +2215,12 @@ canvas.addEventListener('pointerup', (event) => {
   }
   const rect = canvas.getBoundingClientRect();
   const button = ui.hit((event.clientX - rect.left) * (WIDTH / rect.width), (event.clientY - rect.top) * (HEIGHT / rect.height));
-  if (button) button.action();
+  if (button) {
+    button.action();
+    // Il pulsante risponde sotto il dito, anche se la schermata è già un'altra
+    const now = canvas.getBoundingClientRect();
+    hudFx.play('stella', { x: (event.clientX - now.left) * (WIDTH / now.width), y: (event.clientY - now.top) * (HEIGHT / now.height), size: 300 });
+  }
   else if (game.screen === GAME_SCREENS.TITLE_SCREEN) setGameScreen(GAME_SCREENS.CHARACTER_SELECT);   // nel titolo si tocca ovunque
 });
 
@@ -2176,7 +2253,7 @@ async function start() {
     await preload(paths, (k) => show(k * 0.97, `Carico il gioco: ${Math.round(k * 100)}%`));
     show(0.98, 'Quasi pronti');
     [logoImage] = await Promise.all([
-      loadImage(LOGO), loadCast(FAMILY, sprites), loadCast(ENEMIES, enemySprites), fonts, loadFx().then(fx.use),
+      loadImage(LOGO), loadCast(FAMILY, sprites), loadCast(ENEMIES, enemySprites), fonts, loadFx().then((library) => { fx.use(library); hudFx.use(library); }),
       ...levelDefinitions.flatMap((level, index) => level.stripPaths.map((_, section) => loadLevelStrip(index, section)))
     ]);
   } catch (error) {

@@ -13,5 +13,50 @@
     "preset": "Ground Pound",
     "settings": {"res": 256, "count": 36, "fps": 30, "glow": 1, "density": 1.2, "seed": 1, "colors": ["#1b5f8f", "#32b4ea", "#5cc8f2", "#8fdcfa", "#dff4ff", "#ffffff"]},
     "frames": [16, 33], "step": 2, "anchor": [128, 187]
+  },
+  "scia": {
+    "preset": "Dash",
+    "settings": {"res": 256, "count": 36, "fps": 48, "glow": 0.15, "density": 0.6, "seed": 1, "colors": ["#8a6a62", "#d9b78c", "#f3dcb4", "#fff4d6", "#fff4d6", "#ffffff"]},
+    "frames": [6, 30], "step": 2, "anchor": [42, 186]
+  },
+  "teen": {
+    "preset": "Dash",
+    "settings": {"res": 256, "count": 36, "fps": 48, "glow": 1.1, "density": 1.8, "seed": 4, "colors": ["#a85a00", "#ff9a1f", "#ffbf38", "#ffe17a", "#fff4d6", "#ffffff"]},
+    "frames": [6, 30], "step": 2, "anchor": [42, 186]
+  },
+  "nuvola": {
+    "preset": "Solar Flare",
+    "settings": {"res": 192, "count": 36, "fps": 30, "glow": 0.3, "density": 1, "seed": 5, "colors": ["#8d7bc0", "#b9a8ea", "#dcd0ff", "#f3edff", "#fff4d6", "#ffffff"]},
+    "frames": [12, 34], "step": 2, "anchor": [96, 96]
+  },
+  "colpito": {
+    "preset": "Starfall",
+    "settings": {"res": 256, "count": 36, "fps": 30, "glow": 0.4, "density": 1, "seed": 7, "colors": ["#7a1f3d", "#c8325c", "#ff5b78", "#ff9db1", "#ffd6de", "#fff4d6"]},
+    "frames": [23, 35], "step": 2, "anchor": [182, 180]
+  },
+  "lanterna": {
+    "preset": "Soul Lantern",
+    "settings": {"res": 192, "count": 36, "fps": 24, "glow": 0.7, "density": 1, "seed": 1, "colors": ["#5a2e10", "#a85a18", "#ff9a1f", "#ffd23f", "#fff0a8", "#fff4d6"]},
+    "frames": [2, 34], "step": 2, "anchor": [96, 154]
+  },
+  "festa": {
+    "preset": "Starfall",
+    "settings": {"res": 256, "count": 36, "fps": 24, "glow": 0.3, "density": 2, "seed": 9, "colors": ["#2f234d", "#ff5b78", "#ff5b78", "#ffd23f", "#67d96b", "#fff4d6"]},
+    "frames": [23, 35], "step": 2, "anchor": [182, 180]
+  },
+  "mamma": {
+    "preset": "Lotus Pulse",
+    "settings": {"res": 192, "count": 36, "fps": 30, "glow": 0.6, "density": 1.2, "seed": 1, "colors": ["#a5264f", "#e0476f", "#ff6f91", "#ffb3c5", "#fff0b8", "#fff4d6"]},
+    "frames": [3, 34], "step": 2, "anchor": [96, 139]
+  },
+  "bimbo": {
+    "preset": "Ghostwing",
+    "settings": {"res": 192, "count": 34, "fps": 24, "glow": 0.4, "density": 0.6, "seed": 1, "colors": ["#0f6b2c", "#1fae43", "#56de61", "#a6f7a0", "#e6ffd6", "#fff4d6"]},
+    "frames": [12, 22], "step": 2, "anchor": [96, 96], "pingpong": true
+  },
+  "cuore": {
+    "preset": "Heart Break",
+    "settings": {"res": 128, "count": 36, "fps": 30, "glow": 0.5, "density": 1, "seed": 1, "colors": ["#240f2c", "#7a1f3d", "#c42a55", "#ef4874", "#ff9db1", "#fff4d6"]},
+    "frames": [8, 31], "step": 2, "anchor": [96, 65], "crop": [74, 34, 46, 70]
   }
 }
