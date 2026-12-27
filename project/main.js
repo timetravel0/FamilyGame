@@ -167,7 +167,7 @@ const ENEMY_TYPES = [
     key: 'uomini_in_giacca',
     label: 'Uomini in Giacca',
     sprite: 'uomini_in_giacca',
-    scale: 1.81,
+    scale: 1.81, renderScale: 6.2,
     bob: 1.8,
     speed: 280,
     aggroRange: 840,
@@ -182,7 +182,7 @@ const ENEMY_TYPES = [
     key: 'ragazzini_bulli',
     label: 'Ragazzini Bulli',
     sprite: 'ragazzini_bulli',
-    scale: 1.6,
+    scale: 1.6, renderScale: 4.9,
     bob: 2.2,
     speed: 360,
     aggroRange: 780,
@@ -640,7 +640,7 @@ function getSpriteFrame(sprite, member) {
     if (member.stunTimer > 0) return states.stun;
     if (member.action === 'attack') return member.attackTimer <= member.attackImpactAt ? states.impact : states.charge;
     // Nove pixel di appoggio per posa, indipendentemente dalla velocità.
-    if (Math.abs(member.vx) > 30) return states.walk[Math.floor((member.stride || 0) / 9) % 4];
+    if (Math.abs(member.vx) > 30) return states.walk[Math.floor((member.stride || 0) / 9) % states.walk.length];
     return Math.floor((lastTime || 0) / 480) % 2 ? states.breath : states.idle;
   }
   if (!member.grounded) {
@@ -649,10 +649,6 @@ function getSpriteFrame(sprite, member) {
       return jumpFrames[0];
     }
     return member.vy < 0 ? jumpFrames[0] : jumpFrames[1] || jumpFrames[0];
-  }
-
-  if (member.action === 'attack') {
-    return states.jump[0] || states.walk[0] || states.idle;
   }
 
   if (Math.abs(member.vx) > 30 && states.walk.length) {
@@ -1111,13 +1107,14 @@ function paintArea(level, section, camera, k, groundY) {
 
 function drawSpriteMember(member, spriteAtlas = sprites) {
   const sprite = spriteAtlas[member.sprite];
-  const scale = (member.renderScale ?? member.scale) * ZOOM;
   const frameImage = getSpriteFrame(sprite, member);
   if (!frameImage) {
     return;
   }
   const sourceWidth = frameImage.width;
   const sourceHeight = frameImage.height;
+  // I vecchi disegni personalizzati hanno tele più alte di 56 px.
+  const scale = (member.renderScale ? member.renderScale * 56 / sourceHeight : member.scale) * ZOOM;
   const w = Math.round(sourceWidth * scale);
   const h = Math.round(sourceHeight * scale);
   drawFrame(ctx, frameImage, Math.round(toScreenX(member.x) - w / 2), Math.round(toScreenY(member.y)) - h, w, h);
@@ -1552,7 +1549,7 @@ function drawEnemies() {
     if (enemy.stunTimer > 0 && enemy.section === game.currentSection) {
       const t = performance.now();
       const cx = toScreenX(enemy.x);
-      const cy = toScreenY(enemy.y - (enemy.scale || 1) * 150) - 12;
+      const cy = toScreenY(enemy.y - enemy.renderScale * 56) - 12;
       for (let i = 0; i < 3; i++) {
         const a = t * 0.006 + (i * Math.PI * 2) / 3;
         ui.icon('star', cx + Math.cos(a) * 30 - 9, cy + Math.sin(a) * 10 - 9, 18, '#bfe7ff');
@@ -1692,10 +1689,10 @@ function updateEnemies(dt, player) {
     const previousX = enemy.x;
     enemy.vx += (targetSpeed - enemy.vx) * Math.min(1, dt * 6);
     enemy.x = clamp(enemy.x + enemy.vx * dt, enemy.minX, enemy.maxX);
-    enemy.stride = (enemy.stride || 0) + Math.abs(enemy.x - previousX) / (enemy.renderScale || enemy.scale);
 
     const nextSurfaceY = getTerrainSurfaceAt(enemy.x, enemy.section);
     if (nextSurfaceY !== null) {
+      enemy.stride = (enemy.stride || 0) + Math.abs(enemy.x - previousX) / enemy.renderScale;
       enemy.y = nextSurfaceY;
       enemy.grounded = true;
     } else {

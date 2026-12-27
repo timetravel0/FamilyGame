@@ -8,10 +8,16 @@ WHITE = '#fff3ce'
 STATES = ['idle', 'breath', 'walk_1', 'walk_2', 'walk_3', 'walk_4', 'charge', 'impact', 'stun']
 
 
-def pose(state):
+def pose(name, state):
     im = Image.new('RGBA', (56, 56))
     d = ImageDraw.Draw(im)
-    dark, mid, bright = '#822044', '#da3945', '#ff8050'
+    suit = name == 'uomini_in_giacca'
+    kid = name == 'ragazzini_bulli'
+    dark, mid, bright = {
+        'banditi': ('#822044', '#da3945', '#ff8050'),
+        'uomini_in_giacca': ('#242344', '#374878', '#7088b3'),
+        'ragazzini_bulli': ('#145453', '#139980', '#64e3a4')
+    }[name]
 
     def box(rect, color, r=1, edge=INK):
         d.rounded_rectangle(rect, r, fill=color, outline=edge)
@@ -51,6 +57,59 @@ def pose(state):
     d.line((x+4,top+6,x+4,38),bright,2)
     box((x-9,39,x+9,42),INK)
     box((x+1,38,x+6,42),'#ffce49')
+    if suit:
+        # Spalle squadrate, revers, papillon e una riga di capelli impeccabile.
+        box((x-11,top,x+11,43),dark,2)
+        box((x-8,top+1,x+10,41),mid,2,None)
+        d.polygon([(x-6,top),(x+10,top),(x+3,39)],WHITE,INK)
+        for side in (-1,1):
+            d.polygon([(x+2,29),(x+2+side*6,26),(x+2+side*6,32)],'#e04a35',INK)
+        box((x+1,28,x+4,30),'#ffb135')
+        d.line((x-9,30,x-9,38),bright)
+        d.line((x+6,35,x+9,35),WHITE)
+        d.point((x+3,40),'#ffbf50')
+        box((x-9,3,x+11,25),SHADE,4)
+        box((x-6,5,x+10,24),LIGHT,3,None)
+        box((x-12,13,x-7,18),SKIN,2)
+        box((x-11,1,x+12,8),'#492237',3)
+        box((x-5,0,x+12,6),'#78363a',3)
+        d.line((x,1,x+9,1),'#da7950')
+        box((x-10,6,x-7,13),'#492237')
+        for eye in (x-2,x+7):
+            box((eye-4,10,eye+4,17),WHITE,3)
+            if dizzy:
+                d.arc((eye-2,12,eye+2,16),180,360,INK,2)
+            else:
+                d.line((eye+1,12,eye+1,15),INK,2)
+            d.line((eye-3,8,eye+3,9),INK,2)
+        box((x+1,16,x+6,19),SKIN,2)
+        d.line((x,22,x+6,22),INK,2 if charge else 1)
+        return im
+    if kid:
+        # Cappuccio largo, ricci ramati, lentiggini e sorriso di lato.
+        box((x-12,25,x+12,34),dark,4)
+        box((x-9,26,x+10,32),bright,3,None)
+        box((x-9,36,x+9,42),dark,2)
+        box((x-6,36,x+7,40),mid,2,None)
+        for j in (-3,4):
+            d.line((x+j,31,x+j,35),WHITE)
+        box((x-13,5,x+14,29),SHADE,11)
+        box((x-9,8,x+13,28),LIGHT,9,None)
+        box((x-15,16,x-9,22),SKIN,3)
+        for dx,dy in [(-12,8),(-8,3),(-3,6),(2,0),(8,4),(12,3)]:
+            box((x+dx-4,dy,x+dx+4,dy+9),'#a83d23',4)
+            box((x+dx-2,dy+1,x+dx+3,dy+5),'#f98331',2,None)
+            d.line((x+dx-1,dy+2,x+dx+1,dy+2),'#ffdb61')
+        for eye in (x-3,x+9):
+            if dizzy or (charge and eye>x):
+                d.line((eye-2,17,eye+2,17),INK,2)
+            else:
+                box((eye-2,15,eye+2,20),INK,2)
+                d.point((eye,16),WHITE)
+            for k in (-2,1):
+                d.point((eye+k,22),SHADE)
+        d.arc((x-1,19,x+8,26),5,160,INK,2)
+        return im
     # Guance, orecchie e maschera prugna.
     box((x-12,5,x+13,27),SHADE,9)
     box((x-9,8,x+12,25),LIGHT,7,None)
@@ -86,7 +145,7 @@ def export(name):
     root.mkdir(exist_ok=True)
     strip = Image.new('RGBA', (56*len(STATES),56))
     for i,state in enumerate(STATES):
-        im = pose(state)
+        im = pose(name, state)
         assert im.getbbox()[1::2] == (0,56)
         strip.paste(im,(i*56,0))
         kind, _, n = state.partition('_')
@@ -96,4 +155,5 @@ def export(name):
         strip.resize((strip.width*k,56*k),Image.Resampling.NEAREST).save(f'docs/playtest/v117/{name}-{k}.png')
 
 
-export('banditi')
+for character in ('banditi', 'uomini_in_giacca', 'ragazzini_bulli'):
+    export(character)

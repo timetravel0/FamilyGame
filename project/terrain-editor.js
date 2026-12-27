@@ -673,9 +673,13 @@ const GAME_PALETTE = [
   '#000000','#ffffff','#ff0000','#00ff00','#0000ff','#ffff00','#ff00ff','#00ffff'
 ];
 
-function castFrames(name, walkCount) {
-  const states = ['idle', ...Array.from({ length: walkCount }, (_, i) => `walk_${i + 1}`), 'jump_1', 'jump_2', 'jump_3'];
-  const names = { idle: 'fermo', walk: 'passo', jump: 'salto' };
+function castFrames(name, enemy = false) {
+  const walkCount = enemy ? 4 : 5;
+  const steps = Array.from({ length: walkCount }, (_, i) => `walk_${i + 1}`);
+  const states = enemy
+    ? ['idle', 'breath', ...steps, 'charge', 'impact', 'stun']
+    : ['idle', ...steps, 'jump_1', 'jump_2', 'jump_3'];
+  const names = { idle: 'fermo', walk: 'passo', jump: 'salto', breath: 'respiro', charge: 'carica', impact: 'impatto', stun: 'stordito' };
   return ['right', 'left'].flatMap((dir) => states.map((state) => {
     const [kind, n = ''] = state.split('_');
     return { key: `${name}/${kind}_${dir}${n && `_${n}`}`, label: `${names[kind]} ${n} ${dir === 'right' ? '→' : '←'}` };
@@ -684,15 +688,15 @@ function castFrames(name, walkCount) {
 
 const SPRITE_CATALOG = {
   characters: [
-    { id: 'dad', label: 'Papà', frames: castFrames('dad', 5) },
-    { id: 'mom', label: 'Mamma', frames: castFrames('mom', 5) },
-    { id: 'kid', label: 'Lollo', frames: castFrames('kid', 5) },
-    { id: 'teen', label: 'Tiffy', frames: castFrames('teen', 5) }
+    { id: 'dad', label: 'Papà', frames: castFrames('dad') },
+    { id: 'mom', label: 'Mamma', frames: castFrames('mom') },
+    { id: 'kid', label: 'Lollo', frames: castFrames('kid') },
+    { id: 'teen', label: 'Tiffy', frames: castFrames('teen') }
   ],
   enemies: [
-    { id: 'banditi', label: 'Banditi', frames: castFrames('banditi', 3) },
-    { id: 'uomini_in_giacca', label: 'In Giacca', frames: castFrames('uomini_in_giacca', 3) },
-    { id: 'ragazzini_bulli', label: 'Ragazzini', frames: castFrames('ragazzini_bulli', 3) }
+    { id: 'banditi', label: 'Banditi', frames: castFrames('banditi', true) },
+    { id: 'uomini_in_giacca', label: 'In Giacca', frames: castFrames('uomini_in_giacca', true) },
+    { id: 'ragazzini_bulli', label: 'Ragazzini', frames: castFrames('ragazzini_bulli', true) }
   ]
 };
 
