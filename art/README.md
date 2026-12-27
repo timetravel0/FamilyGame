@@ -35,3 +35,19 @@ di generazione immagini né ritocchi successivi. Da radice, python3 tools/enemie
 poi npm run art. Palette, coordinate intere, tratti e forme in enemies.py, RGBA
 56×56 senza antialias, sinistra riflessa. Le strisce nei playtest sono a 1× e 4×
 (nearest). Per ripristinare anche motore e atlante usare il commit M0 71ad420.
+
+## Fondali M2 · 27 dicembre 2026
+
+In `tools/scenes/compose.py` ho tracciato le creste nascoste da 18 monete,
+una stella e un cuore. Nessun ritocco manuale dei WebP. Nel livello 1 i pendii
+provengono dalla riga 1-3 di level.png, riflessi e ricampionati per 1-2.
+Nel livello 2 il bordo usa i pixel subito sotto la fila nella stessa riga
+di level2.png. Raccordo di sei pixel ai lati e in basso. Sopra la cresta
+appare il cielo originale separato. La bandiera e i fregi sui cartelli restano.
+
+Python 3.12, NumPy 1.26.4, OpenCV 4.11, PyTorch 2.2.2 su CPU.
+Real-ESRGAN x4plus (cartelli x4plus anime 6B), filtro gaussiano σ 1,
+tasselli da 148 con margine 14, riduzione a 1,75× e WebP qualità 96.
+Il dettaglio fine è inventato dal modello. Compressione per il sito in
+`tools/optimize-art.mjs` a qualità 88, alpha 90. Comandi in
+[tools/scenes](../tools/scenes/README.md).

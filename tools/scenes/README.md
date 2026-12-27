@@ -22,3 +22,25 @@ npm run art                                                # comprime in project
    il caso è fissato, quindi il risultato è sempre lo stesso.
 2. **upscale.py** ingrandisce 4× con Real-ESRGAN e riduce a 1,75 pixel per pixel del disegno,
    cioè un pixel per pixel di canvas nel gioco.
+
+### Pulizia delle quattro aree M2
+
+In `compose.py`, `restore_ridge` ricostruisce le creste con i punti di `RIDGES`,
+prima delle chiome e dell'ingrandimento. I punti sono nella riga sorgente,
+senza lo scarto verticale del canvas. La maschera rende visibile il cielo
+lontano. Il campione cromatico del livello 2 continua a escludere i dischi
+delle monete nella riga grezza, per conservare la stessa luce.
+
+Per rigenerare solo le scene corrette, dopo il comando di composizione
+
+```bash
+python3 tools/scenes/upscale.py /tmp/scene /tmp/modelli 1-2 1-3 2-2 2-3
+npm run art
+npm run build
+node tests/backgrounds.mjs dist
+node tests/screens.mjs dist /tmp/foto telefono punti
+```
+
+Il primo test controlla i centri dei venti oggetti e ricarica un salvataggio
+di prova nell'editor. Per controllare anche i contorni, confrontare i ritagli
+a 1× e le foto dei quattordici punti in `docs/playtest/V117.md`.

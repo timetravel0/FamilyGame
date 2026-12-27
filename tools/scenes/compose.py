@@ -52,11 +52,27 @@ SOLID = {
 DISCS = {
     '1-1': [(307, 209, 22), (405, 123, 15), (1404, 134, 15)],
     '2-1': [(182, 184, 18), (344, 74, 11), (365, 60, 11), (386, 74, 11)],
-    '1-2': [(1122, 156, 11), (398, 115, 15)] + [(x, 210, 16) for x in (845, 881, 918, 955)],
-    '1-3': [(x, 184, 16) for x in (977, 1013, 1096, 1132)] + [(1054, 184, 19), (1358, 34, 11)],
-    '2-2': [(x, 110, 17) for x in (575, 620, 664, 709)] + [(474, 58, 13), (1488, 60, 13)],
-    '2-3': [(x, 87, 17) for x in (920, 961, 1001, 1040, 1079, 1119)] + [(355, 57, 13)],
+    '1-2': [(398, 115, 15)],
+    '1-3': [(1358, 34, 11)],
+    '2-2': [(474, 58, 13), (1488, 60, 13)],
+    '2-3': [(355, 57, 13)],
 }
+
+# Creste nelle coordinate della riga, raccordate ai due lati delle file.
+RIDGES = {
+    '1-2': [(825, 194), (844, 190), (859, 189), (881, 183), (909, 176),
+            (923, 180), (945, 188), (960, 189), (975, 186)],
+    '1-3': [(954, 191), (970, 195), (990, 198), (1007, 195), (1020, 193),
+            (1044, 189), (1058, 193), (1074, 191), (1096, 196), (1115, 198),
+            (1138, 201), (1153, 202)],
+    '2-2': [(554, 123), (572, 120), (587, 124), (598, 128), (606, 127),
+            (620, 136), (640, 131), (652, 129), (670, 131), (694, 128),
+            (706, 129), (728, 135)],
+    '2-3': [(903, 105), (925, 105), (937, 102), (958, 107), (980, 112),
+            (1000, 115), (1029, 111), (1059, 105), (1072, 104), (1082, 105),
+            (1095, 102), (1105, 105), (1119, 105), (1138, 103)],
+}
+
 # Gradini dipinti dove il terreno sale: da x, a x, y in basso, y in alto, verso, larghezza di uno scalino
 STAIRS = {
     '1-1': [(781, 853, 298, 251, 1, 18), (1239, 1275, 298, 264, -1, 12)],
@@ -82,7 +98,7 @@ def read_row(area):
     return row
 
 
-def sky_mask(area, im):
+def sky_mask(area, im, exclude=()):
     """Cielo: rosso dominante, saturo, luminoso quanto il cielo di quella riga. I monti sono più spenti."""
     h = im.shape[0]
     b, g, r = [im[:, :, i].astype(int) for i in range(3)]
@@ -102,7 +118,7 @@ def sky_mask(area, im):
     m = cv2.morphologyEx(m, cv2.MORPH_CLOSE, np.ones((3, 3), np.uint8))
     for poly in SOLID.get(area, []):
         cv2.fillPoly(m, [np.array(poly, np.int32)], 0)
-    for x, y, radius in DISCS.get(area, []):
+    for x, y, radius in [*DISCS.get(area, []), *exclude]:
         cv2.circle(m, (x, y), radius, 0, -1)
     # restano solo macchie grandi di cielo, e si chiudono i buchi piccoli dentro il cielo
     n, lab, st, _ = cv2.connectedComponentsWithStats(m, connectivity=4)
@@ -203,6 +219,45 @@ def stairs(canvas, alpha, off, spec, coping, brick):
         alpha[top:base, a:b] = 1
 
 
+def restore_ridge(area, row, sky):
+    """Ricostruisce solo la fascia dei bonus. Il cielo vero viene dallo strato lontano."""
+    if area not in RIDGES:
+        return
+    if area == '1-2':
+        sky[133:177, 1099:1146] = 1  # stella interamente nel cielo
+        row[133:177, 1099:1146] = row[133:177, 1040:1087]
+
+    xs, ys = zip(*RIDGES[area])
+    x = np.arange(xs[0], xs[-1]+1)
+    ridge = np.rint(np.interp(x, xs, ys)).astype(int)
+    cy = {'1-2': 210, '1-3': 184, '2-2': 110, '2-3': 87}[area]
+    top = min(cy - 22, min(ys) - 4)
+    bottom = max(cy+25, max(ys)+8)
+    y = np.arange(top, bottom)[:, None]
+    # Il cielo diventa trasparente. La tinta di appoggio protegge il bordo
+    # dalla contaminazione gialla durante il filtro 4x.
+    above = y < ridge
+    sky[y, x] = above
+    if area.startswith('1'):
+        # Texture di pendii puliti in 1-3, mai oltre il bordo delle casse.
+        donor = read_row('1-3')
+        if area == '1-2':
+            # La fila è sotto il crinale. Preleva un pendio intero
+            # sotto la vetta di 1-3, senza includere le casse.
+            rock = donor[186 + (y - ridge).clip(min=0)*2//3, 694-(x-xs[0])]
+        else:
+            rock = donor[y+1, 493+x-xs[0]]
+        air = donor[np.minimum(y, 163), 493+x-xs[0]]
+    else:
+        # Gli ultimi pixel del bordo nascosto sono dipinti col pendio sottostante.
+        rock = row[np.maximum(y, cy+18), x]
+        air = row[cy-22, x]
+    fill = np.where(above[:, :, None], air, rock)
+    mix = np.minimum(np.minimum(x-xs[0], xs[-1]-x), cy+24-y)
+    weight = np.clip(mix/6, 0, 1)[:, :, None]
+    row[y, x] = np.rint(row[y, x]*(1-weight) + fill*weight)
+
+
 def compose(area):
     a = AREAS[area]
     rng = np.random.default_rng(int(area.replace('-', '')) + 5)
@@ -211,6 +266,7 @@ def compose(area):
     row[:3] = row[3:4]                     # cornice grigia fra una riga e l'altra
     row[-4:] = row[-5:-4]
     sky = sky_mask(area, row)
+    restore_ridge(area, row, sky)
     fg = 1 - sky
     canvas = np.zeros((H, W, 3), np.uint8)
     alpha = np.zeros((H, W), np.uint8)
@@ -260,7 +316,9 @@ def far_sky(area):
     if area.startswith('2'):
         # stessa pittura, colori del cielo del livello 2 (medie e contrasto per fascia d'altezza)
         ref = read_row('2-2')
-        m = sky_mask('2-2', ref) > 0
+        # Il campione cromatico proviene dalla riga originale. Le monete
+        # non devono contribuire alla media dei quattro cieli del livello.
+        m = sky_mask('2-2', ref, exclude=[(x, 110, 17) for x in (575, 620, 664, 709)]) > 0
         lab, target = cv2.cvtColor(row, cv2.COLOR_BGR2LAB).astype(np.float32), cv2.cvtColor(ref, cv2.COLOR_BGR2LAB).astype(np.float32)
         stats = []
         for y0 in range(4, 126, 12):
