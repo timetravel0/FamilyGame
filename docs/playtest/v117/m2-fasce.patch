@@ -1,0 +1,41 @@
+diff --git a/tools/scenes/compose.py b/tools/scenes/compose.py
+index 6ad92e0..eeb243e 100644
+--- a/tools/scenes/compose.py
++++ b/tools/scenes/compose.py
+@@ -54,7 +54,17 @@ DISCS = {
+     '2-1': [(182, 184, 18), (344, 74, 11), (365, 60, 11), (386, 74, 11)],
+-    '1-2': [(1122, 156, 11), (398, 115, 15)] + [(x, 210, 16) for x in (845, 881, 918, 955)],
+-    '1-3': [(x, 184, 16) for x in (977, 1013, 1096, 1132)] + [(1054, 184, 19), (1358, 34, 11)],
+-    '2-2': [(x, 110, 17) for x in (575, 620, 664, 709)] + [(474, 58, 13), (1488, 60, 13)],
+-    '2-3': [(x, 87, 17) for x in (920, 961, 1001, 1040, 1079, 1119)] + [(355, 57, 13)],
++    '1-2': [(398, 115, 15)],
++    '1-3': [(1358, 34, 11)],
++    '2-2': [(474, 58, 13), (1488, 60, 13)],
++    '2-3': [(355, 57, 13)],
+ }
++# Fasce continue, bordi sfumati per 6 px. Coordinate nella riga originale.
++# x, y, larghezza, altezza, area sorgente, x e y sorgente.
++RESTORE = {
++    '1-2': [(823, 188, 154, 45, '1-3', 514, 175),
++            (1094, 127, 56, 55, '1-2', 1000, 124)],
++    '1-3': [(955, 159, 199, 48, '1-3', 495, 156)],
++    '2-2': [(552, 86, 180, 48, '2-2', 540, 35)],
++    '2-3': [(897, 63, 245, 48, '2-3', 861, 12)],
++}
++
+ # Gradini dipinti dove il terreno sale: da x, a x, y in basso, y in alto, verso, larghezza di uno scalino
+@@ -81,2 +91,14 @@ def read_row(area):
+         row[y:y + h, x:x + w] = row[sy:sy + h, sx:sx + w].copy()
++    for x, y, w, h, src, sx, sy in RESTORE.get(area, []):
++        a = AREAS[src]
++        raw = cv2.imread(str(ROOT / 'art' / a['file']))
++        patch = raw[a['y'] + sy:a['y'] + sy + h, sx:sx + w][:, ::-1].astype(float)
++        dst = row[y:y+h, x:x+w]
++        yy, xx = np.indices((h, w))
++        blend = np.minimum.reduce([xx, yy, w-1-xx, h-1-yy])
++        weight = np.clip(blend / 6, 0, 1)[:, :, None]
++        if area.startswith('2'):
++            # Mantieni il profilo delle colline sotto la fila, ricostruisci il tramonto.
++            patch += (dst[0].mean(0) - patch[0].mean(0)) + yy[:, :, None] * [0, .55, .55]
++        dst[:] = np.clip(dst * (1-weight) + patch * weight, 0, 255)
+     return row
