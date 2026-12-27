@@ -152,7 +152,7 @@ const ENEMY_TYPES = [
     key: 'banditi',
     label: 'Banditi',
     sprite: 'banditi',
-    scale: 1.68,
+    scale: 1.68, renderScale: 6.1,
     bob: 2.0,
     speed: 330,
     aggroRange: 900,
@@ -593,7 +593,8 @@ async function loadCast(names, target) {
   for (const name of names) {
     const direction = (dir) => {
       const list = (state) => [1, 2, 3, 4, 5].map((i) => frames[`${name}/${state}_${dir}_${i}`]).filter(Boolean);
-      return { idle: frames[`${name}/idle_${dir}`], walk: list('walk'), jump: list('jump') };
+      const frame = key => frames[`${name}/${key}_${dir}`];
+      return { idle: frame("idle"), breath: frame("breath"), charge: frame("charge"), impact: frame("impact"), stun: frame("stun"), walk: list('walk'), jump: list('jump') };
     };
     target[name] = { right: direction('right'), left: direction('left'), ready: true };
   }
@@ -635,6 +636,13 @@ function getSpriteFrame(sprite, member) {
     return null;
   }
 
+  if (states.charge) {
+    if (member.stunTimer > 0) return states.stun;
+    if (member.action === 'attack') return member.attackTimer <= member.attackImpactAt ? states.impact : states.charge;
+    // Nove pixel di appoggio per posa, indipendentemente dalla velocità.
+    if (Math.abs(member.vx) > 30) return states.walk[Math.floor((member.stride || 0) / 9) % 4];
+    return Math.floor((lastTime || 0) / 480) % 2 ? states.breath : states.idle;
+  }
   if (!member.grounded) {
     const jumpFrames = states.jump.length ? states.jump : [states.idle];
     if (jumpFrames.length === 1) {
@@ -716,7 +724,7 @@ function seedEnemies() {
       section: def.section, x, y: getTerrainYAt(x, def.section),
       vx: 0, dir, facing: dir,
       speed: (type.speed + def.section * 18) * level.enemyPace,
-      sprite: type.sprite, scale: type.scale,
+      sprite: type.sprite, scale: type.scale, renderScale: type.renderScale,
       bobPhase: Math.random() * 6,
       grounded: true,
       type: type.key,
@@ -1103,7 +1111,7 @@ function paintArea(level, section, camera, k, groundY) {
 
 function drawSpriteMember(member, spriteAtlas = sprites) {
   const sprite = spriteAtlas[member.sprite];
-  const scale = member.scale * ZOOM;
+  const scale = (member.renderScale ?? member.scale) * ZOOM;
   const frameImage = getSpriteFrame(sprite, member);
   if (!frameImage) {
     return;
@@ -1681,8 +1689,10 @@ function updateEnemies(dt, player) {
     enemy.facing = enemy.dir;
 
     const targetSpeed = enemy.dir * enemy.speed * (playerClose ? 1.18 : 0.72);
+    const previousX = enemy.x;
     enemy.vx += (targetSpeed - enemy.vx) * Math.min(1, dt * 6);
     enemy.x = clamp(enemy.x + enemy.vx * dt, enemy.minX, enemy.maxX);
+    enemy.stride = (enemy.stride || 0) + Math.abs(enemy.x - previousX) / (enemy.renderScale || enemy.scale);
 
     const nextSurfaceY = getTerrainSurfaceAt(enemy.x, enemy.section);
     if (nextSurfaceY !== null) {

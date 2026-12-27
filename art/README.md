@@ -27,3 +27,11 @@ Nessuna immagine è stata generata da una descrizione testuale.
 # Effetti: `fx/`
 
 Fogli e JSON come usciti dall'editor OpenFX, uno per effetto. Si rifanno con `tools/fx/export.mjs`; provenienza in `docs/references.md`.
+
+## Nemici v1.17 · 27 dicembre 2026
+
+Disegno procedurale originale scritto da Codex in Python/Pillow, senza modello
+di generazione immagini né ritocchi successivi. Da radice, python3 tools/enemies.py
+poi npm run art. Palette, coordinate intere, tratti e forme in enemies.py, RGBA
+56×56 senza antialias, sinistra riflessa. Le strisce nei playtest sono a 1× e 4×
+(nearest). Per ripristinare anche motore e atlante usare il commit M0 71ad420.

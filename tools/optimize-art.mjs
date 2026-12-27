@@ -42,7 +42,9 @@ for (const [sheet, { names, walk }] of Object.entries(SHEETS)) {
   const unique = new Map();
   for (const name of names) {
     for (const dir of ['right', 'left']) {
-      const states = [`idle_${dir}`, ...Array.from({ length: walk }, (_, i) => `walk_${dir}_${i + 1}`), ...[1, 2, 3].map((i) => `jump_${dir}_${i}`)];
+      const states = name === 'banditi'
+        ? ['idle', 'breath', 'charge', 'impact', 'stun'].map(k => `${k}_${dir}`).concat([1,2,3,4].map(i => `walk_${dir}_${i}`))
+        : [`idle_${dir}`, ...Array.from({ length: walk }, (_, i) => `walk_${dir}_${i + 1}`), ...[1, 2, 3].map((i) => `jump_${dir}_${i}`)];
       for (const state of states) {
         const { data, info } = await sharp(art(`character-sprites/${name}/${state}.png`)).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
         const id = (buffer) => `${info.width}x${info.height}:${buffer.toString('base64')}`;
