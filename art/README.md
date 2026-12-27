@@ -51,3 +51,11 @@ tasselli da 148 con margine 14, riduzione a 1,75× e WebP qualità 96.
 Il dettaglio fine è inventato dal modello. Compressione per il sito in
 `tools/optimize-art.mjs` a qualità 88, alpha 90. Comandi in
 [tools/scenes](../tools/scenes/README.md).
+
+## Maglia del Bimbo · 27 dicembre 2026
+
+In fase di impacchettamento, plainShirt in tools/optimize-art.mjs sostituisce
+le lettere poco leggibili sulla maglia con una sfumatura blu di otto toni.
+Riquadri per posa impostati a mano, coordinate riflesse a sinistra,
+alpha invariata. Elaborazione RGBA in Node con Sharp, senza generazione
+di immagini. I PNG originali restano intatti.

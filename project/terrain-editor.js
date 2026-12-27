@@ -690,8 +690,8 @@ const SPRITE_CATALOG = {
   characters: [
     { id: 'dad', label: 'Papà', frames: castFrames('dad') },
     { id: 'mom', label: 'Mamma', frames: castFrames('mom') },
-    { id: 'kid', label: 'Lollo', frames: castFrames('kid') },
-    { id: 'teen', label: 'Tiffy', frames: castFrames('teen') }
+    { id: 'kid', label: 'Bimbo', frames: castFrames('kid') },
+    { id: 'teen', label: 'Teen', frames: castFrames('teen') }
   ],
   enemies: [
     { id: 'banditi', label: 'Banditi', frames: castFrames('banditi', true) },

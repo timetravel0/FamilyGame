@@ -89,7 +89,7 @@ async function versioned(request) {
   return (await caches.match(request, { ignoreVary: true })) || fetch(request);
 }
 
-// L'editor è uno strumento di Daniele e non si tiene. Dall'icona, senza rete, si torna al gioco invece che a una pagina d'errore.
+// L'editor è uno strumento interno e non si tiene. Dall'icona, senza rete, si torna al gioco invece che a una pagina d'errore.
 async function editor(request) {
   try { return await fetch(request); } catch { return Response.redirect('./'); }
 }

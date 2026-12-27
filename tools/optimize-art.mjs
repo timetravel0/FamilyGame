@@ -30,6 +30,26 @@ function mirror(data, w, h) {
   return flipped;
 }
 
+// Rimuove la scritta sulla felpa prima di creare il foglio. I passi sinistri
+// 4 e 5 degli originali sono lo specchio dei passi destri 1 e 2.
+function plainShirt(data, width, state, dir) {
+  const patches = {
+    idle: [19, 61, 50, 83],
+    jump: [[26, 58, 51, 77], [30, 56, 55, 73], [27, 59, 53, 79]],
+    walk: [[23, 61, 50, 82], [25, 58, 56, 81], [25, 59, 53, 81], [28, 59, 56, 81], [24, 58, 54, 80]]
+  };
+  const [kind, , n] = state.split('_');
+  const index = dir === 'left' && kind === 'walk' && n > 3 ? n - 4 : n - 1;
+  const [x0, y0, x1, y1] = n ? patches[kind][index] : patches.idle;
+  for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
+    const pos = 4 * (y * width + (dir === 'left' ? width - 1 - x : x));
+    // Conserva pelle, contorno, ombre scure e canale alpha.
+    if (data[pos] > data[pos + 2] + 55 || data[pos + 2] < 25) continue;
+    const shade = Math.round(8 * (x - x0) / (x1 - x0));
+    data.set([18 + shade, 33 + shade, 65 + shade], pos);
+  }
+}
+
 // Un foglio per la famiglia (serve al titolo) e uno per i nemici (serve in partita)
 const SHEETS = {
   family: { names: ['dad', 'mom', 'kid', 'teen'], walk: 5 },
@@ -47,6 +67,7 @@ for (const [sheet, { names, walk }] of Object.entries(SHEETS)) {
         : [`idle_${dir}`, ...Array.from({ length: walk }, (_, i) => `walk_${dir}_${i + 1}`), ...[1, 2, 3].map((i) => `jump_${dir}_${i}`)];
       for (const state of states) {
         const { data, info } = await sharp(art(`character-sprites/${name}/${state}.png`)).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+        if (name === 'kid') plainShirt(data, info.width, state, dir);
         const id = (buffer) => `${info.width}x${info.height}:${buffer.toString('base64')}`;
         // Se esiste già l'immagine speculare identica, si salva una volta sola e si riflette
         const mirrored = id(mirror(data, info.width, info.height));
@@ -74,8 +95,8 @@ for (const [sheet, { names, walk }] of Object.entries(SHEETS)) {
 }
 fs.writeFileSync(out('sprites/atlas.json'), JSON.stringify(atlas));
 
-// Icone: Lollo davanti al paese, solo pixel già dipinti. Ci si ferma sopra la scritta della maglia (riga 60).
-// `maskable` è per Android, che ritaglia i bordi: Lollo è più piccolo e sta nel cerchio centrale.
+// Icone: Bimbo davanti al paese, solo pixel già dipinti. Ci si ferma sopra la scritta della maglia (riga 60).
+// `maskable` è per Android, che ritaglia i bordi: Bimbo è più piccolo e sta nel cerchio centrale.
 const sky = await sharp(art('level.png')).extract({ left: 480, top: 90, width: 150, height: 150 }).toBuffer();
 const kid = await sharp(art('character-sprites/kid/idle_right.png')).extract({ left: 0, top: 0, width: 64, height: 60 }).toBuffer();
 for (const [name, size, width] of [['icon-180', 180, 180], ['icon-192', 192, 192], ['icon-512', 512, 512], ['icon-maskable-512', 512, 384]]) {

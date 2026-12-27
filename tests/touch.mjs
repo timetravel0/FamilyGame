@@ -85,7 +85,7 @@ for (const [where, width, height] of [['verticale', 390, 844], ['orizzontale', 8
   await sleep(200);
   await down(1, jump.x, jump.y); await sleep(1000);
   s = await state();
-  check(`${where}: Lollo plana tenendo il salto`, !s.ground && s.vy > 0 && s.vy <= 360, Math.round(s.vy));
+  check(`${where}: Bimbo plana tenendo il salto`, !s.ground && s.vy > 0 && s.vy <= 360, Math.round(s.vy));
   await allUp();
 
   await play(4);

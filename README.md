@@ -1,7 +1,7 @@
 # Famiglia in Avventura
 
 Un platform a pixel per bambini, in italiano, che gira nel browser di telefono e computer.
-Papà, Mamma, Lollo e Tiffy corrono, saltano e raccolgono stelle in due livelli dipinti.
+Papà, Mamma, Bimbo e Teen corrono, saltano e raccolgono stelle in due livelli dipinti.
 Niente account, niente pubblicità, nessun dato raccolto.
 
 ## Come si gioca

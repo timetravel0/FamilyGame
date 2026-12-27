@@ -69,7 +69,7 @@
     {
       "id": "kid",
       "name": "Bimbo",
-      "label": "LOLLO",
+      "label": "BIMBO",
       "color": "#56de61",
       "description": "Leggero e veloce, perfetto per superare i buchi",
       "stats": [4, 5, 4, 4],
@@ -81,7 +81,7 @@
     {
       "id": "teen",
       "name": "Teen",
-      "label": "TIFFY",
+      "label": "TEEN",
       "color": "#ffbf38",
       "description": "Equilibrato e pronto a guidare il gruppo",
       "stats": [5, 4, 4, 4],

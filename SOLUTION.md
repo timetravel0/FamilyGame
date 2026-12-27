@@ -321,7 +321,7 @@ Tutto in `controls.js`, che traduce le dita negli stessi comandi della tastiera.
 | Trascinato in basso | Scende più in fretta |
 | Tocco ovunque sull'altra metà | Salta; più si tiene, più si sale |
 | Mamma: tocco in aria | Doppio salto |
-| Lollo: salto tenuto in caduta | Planata |
+| Bimbo: salto tenuto in caduta | Planata |
 | Pulsante tondo colorato | Abilità dell'eroe; l'anello mostra la ricarica |
 | **Cambia** (solo Famiglia) | Prossimo eroe |
 
