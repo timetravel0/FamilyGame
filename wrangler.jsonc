@@ -3,6 +3,13 @@
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "familygame",
   "compatibility_date": "2026-12-01",
+  // Custom domain: Cloudflare provisions the DNS record and certificate on
+  // deploy. workers_dev stays explicitly true, because with routes present
+  // it would otherwise default to false and remove the workers.dev address.
+  "workers_dev": true,
+  "routes": [
+    { "pattern": "family.hiddenbytes.dev", "custom_domain": true }
+  ],
   "assets": {
     "directory": "./dist",
     "html_handling": "auto-trailing-slash",
