@@ -208,6 +208,76 @@
     </style>
   </head>
   <body data-input="keys" data-screen="titleScreen">
+<!-- ===== HB-SPLASH v1.0.0 START — copy from here ===== -->
+<style>
+#hb-splash{box-sizing:border-box;position:fixed;inset:0;z-index:2147483000;display:flex;flex-direction:column;align-items:center;justify-content:center;
+ padding:calc(env(safe-area-inset-top,0px) + 24px) 24px calc(env(safe-area-inset-bottom,0px) + 24px);
+ background:radial-gradient(120% 90% at 50% 38%,#0d2a4a 0%,#0b1e33 46%,#061426 100%);
+ color:#f2f6fb;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+ -webkit-tap-highlight-color:transparent;opacity:1;transition:opacity .25s ease}
+#hb-splash.hb-hide{opacity:0;pointer-events:none}
+#hb-splash .hb-mark{width:clamp(112px,34vw,144px);height:auto;display:block;animation:hb-in .45s ease both}
+#hb-splash .hb-word{margin-top:22px;font-size:clamp(34px,10.5vw,46px);font-weight:800;letter-spacing:-.02em;line-height:1;animation:hb-in .45s .06s ease both}
+#hb-splash .hb-word b{color:#40fa40;font-weight:800}
+#hb-splash .hb-sub{margin-top:10px;font-size:12px;font-weight:700;letter-spacing:.42em;text-indent:.42em;color:#9db8d2;animation:hb-in .45s .12s ease both}
+#hb-splash .hb-bar{margin-top:30px;width:120px;height:3px;border-radius:2px;background:rgba(242,246,251,.16);overflow:hidden}
+#hb-splash .hb-bar i{display:block;height:100%;width:0;background:#40fa40;border-radius:2px;animation:hb-fill .9s .1s ease forwards}
+#hb-splash .hb-store{box-sizing:border-box;position:absolute;left:50%;transform:translateX(-50%);
+ bottom:calc(env(safe-area-inset-bottom,0px) + 22px);
+ display:inline-flex;align-items:center;gap:8px;min-height:48px;padding:12px 20px;border-radius:999px;
+ border:1px solid rgba(64,250,64,.45);background:rgba(6,20,38,.55);color:#f2f6fb;
+ font-size:16px;font-weight:650;text-decoration:none;white-space:nowrap}
+#hb-splash .hb-store:active{background:rgba(64,250,64,.16)}
+#hb-splash .hb-store:focus-visible{outline:3px solid #40fa40;outline-offset:3px}
+#hb-splash .hb-store svg{width:17px;height:17px;flex:none}
+@keyframes hb-in{from{opacity:0;transform:translateY(8px) scale(.97)}to{opacity:1;transform:none}}
+@keyframes hb-fill{to{width:100%}}
+@media (prefers-reduced-motion:reduce){
+ #hb-splash{transition:none}
+ #hb-splash .hb-mark,#hb-splash .hb-word,#hb-splash .hb-sub,#hb-splash .hb-bar i{animation:none}
+ #hb-splash .hb-bar i{width:100%}
+}
+</style>
+<div id="hb-splash" data-hb-splash="1.0.0" role="status" aria-label="HiddenBytes">
+  <svg class="hb-mark" viewBox="0 0 512 512" aria-hidden="true" focusable="false"><path fill="#40fa40" d="M176 136 52 256l124 120v-50l-72-70 72-70zm160 0v50l72 70-72 70v50l124-120zM230 137h52v52h-52zm0 93h52v52h-52zm0 93h52v52h-52z"/></svg>
+  <div class="hb-word">Hidden<b>Bytes</b></div>
+  <div class="hb-sub">WORLDS</div>
+  <div class="hb-bar" aria-hidden="true"><i></i></div>
+  <a class="hb-store" href="https://worlds.hiddenbytes.dev/" aria-label="HiddenBytes Worlds — worlds.hiddenbytes.dev">
+    <svg viewBox="0 0 24 24" fill="none" stroke="#40fa40" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.7 3.8 9S14.5 18.4 12 21c-2.5-2.6-3.8-5.7-3.8-9S9.5 5.6 12 3z"/></svg>
+    worlds.hiddenbytes.dev
+  </a>
+</div>
+<script>
+(function(){
+  var el=document.getElementById('hb-splash'); if(!el) return;
+  var it=/^it\b/i.test(document.documentElement.lang||navigator.language||'');
+  var link=el.querySelector('.hb-store');
+  if(link) link.setAttribute('aria-label', it?'Torna allo store HiddenBytes Worlds':'Back to the HiddenBytes Worlds store');
+  var t0=Date.now(), ready=false, gone=false;
+  var hold=/[?&]hb-splash-hold=1\b/.test(location.search); /* mockup/QA only, never in production */
+  function dismiss(){
+    if(gone||hold) return; gone=true;
+    el.classList.add('hb-hide');
+    setTimeout(function(){ if(el.parentNode) el.parentNode.removeChild(el); },280);
+  }
+  function maybe(){ if(ready && Date.now()-t0>=900) dismiss(); }
+  /* Games may call window.HB_SPLASH.done() when the first screen is ready;
+     without it the splash dismisses on its own. Hard cap: never a gate. */
+  window.HB_SPLASH={version:'1.0.0',done:function(){ready=true;maybe();}};
+  setTimeout(function(){ready=true;maybe();},1100);
+  setTimeout(dismiss,2500);
+  el.addEventListener('pointerdown',function(e){
+    if(e.target.closest && e.target.closest('.hb-store')) return; /* link navigates */
+    if(Date.now()-t0>=250) dismiss();                              /* tap anywhere else skips */
+  });
+  document.addEventListener('keydown',function(e){
+    if(gone) return;
+    if((e.key==='Escape'||e.key===' '||e.key==='Enter') && document.activeElement!==link) dismiss();
+  });
+})();
+</script>
+<!-- ===== HB-SPLASH v1.0.0 END — copy to here ===== -->
     <div id="loading">
       <h2>Famiglia<br>in Avventura</h2>
       <div id="load-track"><i id="load-bar"></i></div>
