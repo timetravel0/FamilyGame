@@ -57,7 +57,10 @@ for (const file of list(dist).filter((f) => /\.(js|html|css)$/.test(f))) {
   for (const [, ref] of text.matchAll(/(?:from |src=|href=|url\()["'](\.\/[^"'?#]+)["']/g)) {
     if (!fs.existsSync(path.join(path.dirname(file), ref))) fail(`${path.relative(dist, file)} cita ${ref}, che non c'è`);
   }
-  if (/(?:src|href)="https?:|url\(["']?https?:/.test(text)) fail(`${path.relative(dist, file)} carica risorse da un altro sito`);
+  // Eccezione unica: il link di ritorno allo store nella splash canonica HiddenBytes
+  // (navigazione su tocco, nessuna risorsa caricata). Tutto il resto resta vietato.
+  const checked = text.replaceAll('href="https://worlds.hiddenbytes.dev/"', '');
+  if (/(?:src|href)="https?:|url\(["']?https?:/.test(checked)) fail(`${path.relative(dist, file)} carica risorse da un altro sito`);
 }
 
 // Le icone del manifest ci sono davvero
