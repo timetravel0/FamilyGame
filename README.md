@@ -4,6 +4,11 @@ Un platform a pixel per bambini, in italiano, che gira nel browser di telefono e
 Papà, Mamma, Bimbo e Teen corrono, saltano e raccolgono stelle in due livelli dipinti.
 Niente account, niente pubblicità, nessun dato raccolto.
 
+**[Gioca: family.hiddenbytes.dev](https://family.hiddenbytes.dev)** ·
+**v1.17.1** · parte di [HiddenBytes Worlds](https://worlds.hiddenbytes.dev):
+all'avvio la splash HiddenBytes con il link allo store. Il gioco è in
+italiano; non esiste una versione inglese.
+
 ## Come si gioca
 
 Il telefono si tiene come si vuole: in orizzontale il gioco è a tutto schermo e si vede più mondo.
@@ -82,8 +87,8 @@ npx wrangler login     # una volta sola, apre il browser
 npm run deploy         # test, build e pubblicazione
 ```
 
-Alla fine wrangler stampa l'indirizzo pubblico. In alternativa, collegando questo repository
-da Cloudflare: comando di build `npm run build`, comando di deploy `npx wrangler deploy`.
+Il dominio personalizzato è `family.hiddenbytes.dev` (route in
+`wrangler.jsonc`). In alternativa, collegando questo repository da Cloudflare: comando di build `npm run build`, comando di deploy `npx wrangler deploy`.
 
 ## Cambiare versione
 
@@ -100,6 +105,13 @@ La copia sui telefoni si può spegnere da qui, senza toccarli:
 
 La build scrive `COPIA SENZA RETE SPENTA` finché è spenta. Non cancellare `sw.js` dal sito al posto di questo: i telefoni
 che hanno già la copia la terrebbero.
+
+## Stato (2 gennaio 2027)
+
+Live **v1.17.1** su family.hiddenbytes.dev, con splash HiddenBytes. Residuali
+onesti: `docs/playtest/REPORT.md` arriva alla v1.7 ed è storico, non descrive
+la v1.17.1; qualità di stelle e sprite dei nemici da riverificare sul build
+live e giudizio su iPhone ancora da registrare per questa versione.
 
 ## Dove sono le cose
 
